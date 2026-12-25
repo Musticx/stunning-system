@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Uygulama Merkezi - 3D İHA Pro</title>
+    <style>
+        :root {
+            --bg-dark: #0b1120;
+            --bg-card: #1e293b;
+            --border-subtle: rgba(148, 163, 184, 0.24);
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.35);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #facc15;
+        }
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background: var(--bg-dark);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Tahoma, sans-serif;
+            touch-action: none;
+            color: var(--text-main);
+        }
+
+        /* --- GENEL BUTONLAR --- */
+        .ui-btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            background: rgba(30, 41, 59, 0.85);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 13px; font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+        }
+        .ui-btn:hover { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); }
+        .ui-btn:active { transform: scale(0.95); }
+        .ui-btn-icon { width: 34px; height: 34px; padding: 0; font-size: 15px; }
+        .ui-btn-danger {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: rgba(239, 68, 68, 0.35);
+            color: #fca5a5;
+        }
+        .ui-btn-danger:hover { background: rgba(239, 68, 68, 0.35); color: #fff; border-color: var(--danger); }
+
+        /* --- 1. ANA EKRAN (UYGULAMA MERKEZİ) --- */
+        #home-screen {
+            position: fixed; inset: 0; z-index: 100;
+            background: radial-gradient(circle at 30% 20%, #1e293b 0%, #0b1120 65%);
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 20px;
+        }
+        .home-topbar {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .home-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .offline-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 11px; font-weight: 600; color: #a7f3d0;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            padding: 5px 10px; border-radius: 999px;
+        }
+        .offline-dot {
+            width: 7px; height: 7px; border-radius: 50%; background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+        .home-footer {
+            font-size: 11px; color: var(--text-muted);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        /* --- 2. KATEGORİ / UYGULAMALAR PANELİ --- */
+        #hub-modal {
+            display: none;
+            position: fixed; inset: 0; z-index: 200;
+            background: rgba(2, 6, 23, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            align-items: center; justify-content: center;
+            padding: 18px;
+        }
+        #hub-modal.active { display: flex; }
+        .hub-panel {
+            width: 100%; max-width: 520px; min-height: 250px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 18px 22px 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+            display: flex; flex-direction: column; gap: 16px;
+        }
+        .hub-header {
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            padding-bottom: 12px;
+        }
+        .hub-header-left { display: flex; align-items: center; gap: 10px; }
+        .hub-title { font-size: 16px; font-weight: 700; color: #f1f5f9; }
+        .hub-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+            gap: 12px;
+        }
+        .app-card {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 8px;
+            padding: 14px 10px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 12px; font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+        }
+        .app-card:hover {
+            background: rgba(56, 189, 248, 0.15);
+            border-color: var(--accent);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(56, 189, 248, 0.2);
+        }
+        .app-card:active { transform: scale(0.95); }
+        .app-card.coming-soon {
+            opacity: 0.55;
+            border-style: dashed;
+            border-color: rgba(148, 163, 184, 0.35);
+            cursor: default;
+        }
+        .app-card.coming-soon:hover { transform: none; background: rgba(15, 23, 42, 0.72); box-shadow: none; }
+        .app-sub { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+
+        /* --- 3. AKTİF UYGULAMA / OYUN KONTEYNERİ --- */
+        #game-container {
+            display: none;
+            position: fixed; inset: 0; z-index: 300;
+            background: #1a1a2e;
+        }
+        #game-container.active { display: block; }
+        #game-canvas { display: block; width: 100%; height: 100%; }
+
+        #rotate-warning {
+            display: none; position: fixed; inset: 0; z-index: 9999;
+            background: #0f172a; color: var(--accent);
+            flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; padding: 24px; font-size: 19px; font-weight: 700; gap: 12px;
+        }
+        @media screen and (orientation: portrait) {
+            #game-container.active #rotate-warning { display: flex; }
+        }
+
+        /* --- OYUN HUD --- */
+        #ui-layer {
+            position: absolute; inset: 0; pointer-events: none;
+            display: flex; flex-direction: column; justify-content: space-between;
+            padding: 10px 14px;
+        }
+        #hud {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 8px; flex-wrap: nowrap;
+            color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+            font-size: 13px; font-weight: 700;
+        }
+        .hud-group { display: flex; align-items: center; gap: 7px; pointer-events: auto; }
+        .hud-box {
+            background: rgba(15, 23, 42, 0.68);
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 6px 11px; border-radius: 10px;
+            backdrop-filter: blur(6px);
+            display: flex; gap: 11px; align-items: center;
+            pointer-events: none;
+        }
+        .nav-btn {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(255,255,255,0.32);
+            color: #f8fafc; border-radius: 10px;
+            padding: 0 10px; height: 34px;
+            font-size: 12px; font-weight: 600;
+            display: inline-flex; align-items: center; gap: 5px;
+            cursor: pointer; backdrop-filter: blur(6px);
+            transition: background 0.15s, border-color 0.15s, transform 0.1s;
+        }
+        .nav-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: var(--accent); }
+        .nav-btn:active { transform: scale(0.95); }
+
+        #compass-box {
+            display: flex; flex-direction: column; align-items: center;
+            background: rgba(15, 23, 42, 0.68); padding: 4px 12px; border-radius: 10px;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            backdrop-filter: blur(6px);
+            min-width: 64px;
+        }
+        #compass-arrow { font-size: 18px; color: var(--warning); line-height: 1; transition: transform 0.06s linear; }
+        #compass-dist { font-size: 10px; color: #bae6fd; margin-top: 1px; }
+
+        #alt-warning {
+            display: none; color: #f59e0b; font-weight: 800; font-size: 13px;
+            text-align: center; text-shadow: 0 0 10px #000;
+            animation: blink 0.6s infinite alternate;
+        }
+        @keyframes blink { from { opacity: 0.4; } to { opacity: 1; } }
+
+        #pause-overlay {
+            display: none; position: fixed; inset: 0; z-index: 360;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(6px);
+            align-items: center; justify-content: center;
+        }
+        #pause-overlay.active { display: flex; }
+        .pause-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 22px 26px;
+            min-width: 260px;
+            display: flex; flex-direction: column; gap: 12px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        .pause-card h3 { margin: 0 0 4px; font-size: 18px; }
+
+        /* --- KONTROLLER --- */
+        #controls {
+            display: flex; justify-content: space-between; align-items: flex-end;
+            pointer-events: auto;
+        }
+        #joystick-zone {
+            width: 124px; height: 124px; border-radius: 50%;
+            background: rgba(255, 255, 255, 0.12);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            position: relative; touch-action: none;
+            backdrop-filter: blur(3px);
+        }
+        #joystick-knob {
+            width: 52px; height: 52px; border-radius: 50%;
+            background: rgba(56, 189, 248, 0.88); border: 2px solid #fff;
+            position: absolute; top: 34px; left: 34px;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.75);
+            pointer-events: none;
+            will-change: transform;
+        }
+        .right-panel { display: flex; gap: 10px; align-items: flex-end; }
+        .action-btns { display: flex; flex-direction: column; gap: 6px; }
+        .alt-pad { display: flex; flex-direction: column; gap: 8px; }
+        .ctrl-btn {
+            background: rgba(15, 23, 42, 0.72); border: 1.5px solid rgba(255,255,255,0.38);
+            color: #fff; border-radius: 11px; font-weight: 700; font-size: 11.5px;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; backdrop-filter: blur(6px);
+            touch-action: none;
+            transition: background 0.12s, transform 0.1s;
+        }
+        .ctrl-btn:active, .ctrl-btn.pressed { background: rgba(56, 189, 248, 0.82); transform: scale(0.95); }
+        #alt-up, #alt-down { width: 84px; height: 52px; }
+        #btn-cam, #btn-day, #btn-sound, #btn-turbo { width: 82px; height: 32px; font-size: 10px; }
+
+        #minimap-wrap {
+            position: absolute; left: 16px; top: 56px;
+            width: 94px; height: 94px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 1.5px solid rgba(56, 189, 248, 0.55);
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(4px);
+            pointer-events: none;
+        }
+        #minimap { width: 100%; height: 100%; display: block; }
+
+        #bump-flash {
+            position: fixed; inset: 0; background: rgba(250, 204, 21, 0.25);
+            pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 350;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. BOŞ & MODÜLER ANA EKRAN -->
+    <div id="home-screen">
+        <div class="home-topbar">
+            <div class="home-actions">
+                <button id="btn-open-games" class="ui-btn" type="button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="6" y1="12" x2="10" y2="12"></line>
+                        <line x1="8" y1="10" x2="8" y2="14"></line>
+                        <line x1="15" y1="13" x2="15.01" y2="13"></line>
+                        <line x1="18" y1="11" x2="18.01" y2="11"></line>
+                        <rect x="2" y="6" width="20" height="12" rx="6"></rect>
+                    </svg>
+                    Oyunlar
+                </button>
+            </div>
+            <div class="offline-badge" title="İnternet bağlantısı gerekmez">
+                <span class="offline-dot"></span> Çevrimdışı Hazır
+            </div>
+        </div>
+        <div class="home-footer">
+            <span>Uygulama Merkezi v2.0</span>
+            <span>En Yüksek Skor: <strong id="home-best-score">0</strong></span>
+        </div>
+    </div>
+
+    <!-- 2. UYGULAMALAR / OYUNLAR PANELİ (İLERİYE DÖNÜK DİNAMİK) -->
+    <div id="hub-modal" role="dialog" aria-modal="true" aria-label="Oyunlar ve Uygulamalar">
+        <div class="hub-panel">
+            <div class="hub-header">
+                <div class="hub-header-left">
+                    <button id="btn-hub-back" class="ui-btn" type="button" title="Geri Dön">← Geri</button>
+                    <span class="hub-title" id="hub-title">Oyunlar</span>
+                </div>
+                <button id="btn-hub-close" class="ui-btn ui-btn-icon ui-btn-danger" type="button" title="Kapat">✕</button>
+            </div>
+            <div class="hub-grid" id="hub-grid"></div>
+        </div>
+    </div>
+
+    <!-- 3. OYUN KONTEYNERİ -->
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="rotate-warning">
+            <div style="font-size:38px;">📱↻</div>
+            <div>Lütfen telefonunu YATAY konuma çevir!</div>
+            <button id="btn-rotate-home" class="ui-btn" type="button">🏠 Ana Ekrana Dön</button>
+        </div>
+        <div id="bump-flash"></div>
+
+        <div id="ui-layer">
+            <div id="hud">
+                <div class="hud-group">
+                    <button id="btn-game-back" class="nav-btn" type="button" title="Oyunlar Menüsüne Geri Dön">← Geri</button>
+                    <button id="btn-game-home" class="nav-btn" type="button" title="Ana Ekrana Dön">🏠 Ana Ekran</button>
+                    <div class="hud-box">
+                        <div>🏆 <span id="score">0</span></div>
+                        <div>🥇 <span id="best-score">0</span></div>
+                    </div>
+                </div>
+
+                <div id="compass-box">
+                    <div id="compass-arrow">▲</div>
+                    <div id="compass-dist">0m</div>
+                </div>
+
+                <div class="hud-group">
+                    <div class="hud-box">
+                        <div>↕️ <span id="altitude">18</span>/200m</div>
+                        <div>⚡ <span id="speed">0</span></div>
+                    </div>
+                    <button id="btn-pause" class="nav-btn" type="button" title="Duraklat (P)">⏸</button>
+                    <button id="btn-fullscreen" class="nav-btn" type="button" title="Tam Ekran (F)">⛶</button>
+                </div>
+            </div>
+
+            <div id="minimap-wrap"><canvas id="minimap" width="94" height="94"></canvas></div>
+            <div id="alt-warning">⚠️ MAKSİMUM İRTİFA SINIRI (200m)</div>
+
+            <div id="controls">
+                <div id="joystick-zone"><div id="joystick-knob"></div></div>
+                <div class="right-panel">
+                    <div class="action-btns">
+                        <div class="ctrl-btn" id="btn-turbo">🚀 TURBO</div>
+                        <div class="ctrl-btn" id="btn-sound">SES: KAPALI</div>
+                        <div class="ctrl-btn" id="btn-day">GECE/GÜNDÜZ</div>
+                        <div class="ctrl-btn" id="btn-cam">FPV / 3.ŞAHIS</div>
+                    </div>
+                    <div class="alt-pad">
+                        <div class="ctrl-btn" id="alt-up">▲ YÜKSEL</div>
+                        <div class="ctrl-btn" id="alt-down">▼ ALÇAL</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DURAKLATMA EKRANI -->
+        <div id="pause-overlay">
+            <div class="pause-card">
+                <h3>Oyun Duraklatıldı</h3>
+                <button id="btn-resume" class="ui-btn" type="button" style="border-color:var(--accent);">▶ Devam Et</button>
+                <button id="btn-pause-back" class="ui-btn" type="button">← Oyunlar Menüsüne Dön</button>
+                <button id="btn-pause-home" class="ui-btn ui-btn-danger" type="button">🏠 Ana Ekrana Dön</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // ============================================================
+        // 1. GELECEĞE AÇIK UYGULAMA / OYUN KAYIT MERKEZİ (MODÜLER)
+        // İleride yeni uygulama veya oyun eklemek için bu diziye
+        // bir obje eklemeniz yeterlidir.
+        // ============================================================
+        const APP_REGISTRY = [
+            {
+                id: 'drone-pro',
+                title: '3D İHA Pro',
+                subtitle: 'Çevrimdışı 3D',
+                category: 'games',
+                icon: `
+                <svg width="42" height="42" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="14" cy="14" r="9" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3"/>
+                    <circle cx="50" cy="14" r="9" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3"/>
+                    <circle cx="14" cy="50" r="9" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3"/>
+                    <circle cx="50" cy="50" r="9" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3"/>
+                    <line x1="14" y1="14" x2="50" y2="50" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+                    <line x1="50" y1="14" x2="14" y2="50" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+                    <rect x="24" y="21" width="16" height="22" rx="5" fill="#0f172a" stroke="#e2e8f0" stroke-width="2"/>
+                    <circle cx="32" cy="25" r="2.2" fill="#22d3ee"/>
+                    <circle cx="14" cy="14" r="3" fill="#f43f5e"/>
+                    <circle cx="50" cy="14" r="3" fill="#f43f5e"/>
+                    <circle cx="14" cy="50" r="3" fill="#10b981"/>
+                    <circle cx="50" cy="50" r="3" fill="#10b981"/>
+                </svg>`,
+                onLaunch: () => launchDroneGame()
+            },
+            {
+                id: 'coming-soon-slot',
+                title: 'Yeni Uygulama',
+                subtitle: 'Yakında...',
+                category: 'games',
+                disabled: true,
+                icon: `
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" stroke-dasharray="3 3"></circle>
+                    <line x1="12" y1="8" x2="12" y2="16"></line>
+                    <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>`
+            }
+        ];
+
+        // ============================================================
+        // 2. GÜVENLİ DEPOLAMA (OFFLINE LOCALSTORAGE)
+        // ============================================================
+        const STORAGE_KEY = 'app_hub_drone_pro_v2';
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : { bestScore: 0 };
+            } catch (_) {
+                return { bestScore: 0 };
+            }
+        }
+        function saveState(data) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (_) {}
+        }
+        const savedState = loadState();
+        document.getElementById('home-best-score').textContent = savedState.bestScore || 0;
+        document.getElementById('best-score').textContent = savedState.bestScore || 0;
+
+        // ============================================================
+        // 3. NAVİGASYON YÖNETİCİSİ (GERİ / ANA EKRAN / HISTORY API)
+        // ============================================================
+        const homeScreen = document.getElementById('home-screen');
+        const hubModal = document.getElementById('hub-modal');
+        const hubGrid = document.getElementById('hub-grid');
+        const gameContainer = document.getElementById('game-container');
+        const pauseOverlay = document.getElementById('pause-overlay');
+        const btnFullscreen = document.getElementById('btn-fullscreen');
+
+        let currentView = 'home'; // 'home' | 'hub' | 'game'
+        let isPaused = false;
+        let gameRunning = false;
+        let animFrameId = null;
+
+        function renderHub(category = 'games') {
+            hubGrid.innerHTML = '';
+            const items = APP_REGISTRY.filter(item => item.category === category);
+            items.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'app-card' + (item.disabled ? ' coming-soon' : '');
+                btn.innerHTML = `${item.icon}<span>${item.title}</span><span class="app-sub">${item.subtitle || ''}</span>`;
+                if (!item.disabled && typeof item.onLaunch === 'function') {
+                    btn.addEventListener('click', () => item.onLaunch());
+                }
+                hubGrid.appendChild(btn);
+            });
+        }
+
+        function navigateTo(view, pushHist = true) {
+            if (currentView === 'game' && view !== 'game') {
+                stopGameLoop();
+                exitFullscreenSafe();
+                if (soundOn && gainNode) gainNode.gain.value = 0;
+                resetInputs();
+                isPaused = false;
+                pauseOverlay.classList.remove('active');
+            }
+            currentView = view;
+            homeScreen.style.display = (view === 'home') ? 'flex' : 'none';
+            hubModal.classList.toggle('active', view === 'hub');
+            gameContainer.classList.toggle('active', view === 'game');
+            document.getElementById('home-best-score').textContent = savedState.bestScore || 0;
+
+            if (pushHist) {
+                try { history.pushState({ view }, '', '#' + view); } catch (_) {}
+            }
+        }
+
+        window.addEventListener('popstate', (e) => {
+            const target = (e.state && e.state.view) ? e.state.view : 'home';
+            navigateTo(target, false);
+        });
+
+        document.getElementById('btn-open-games').addEventListener('click', () => {
+            renderHub('games');
+            navigateTo('hub');
+        });
+        document.getElementById('btn-hub-back').addEventListener('click', () => navigateTo('home'));
+        document.getElementById('btn-hub-close').addEventListener('click', () => navigateTo('home'));
+        hubModal.addEventListener('click', (e) => {
+            if (e.target === hubModal) navigateTo('home');
+        });
+
+        document.getElementById('btn-game-back').addEventListener('click', () => { renderHub('games'); navigateTo('hub'); });
+        document.getElementById('btn-game-home').addEventListener('click', () => navigateTo('home'));
+        document.getElementById('btn-rotate-home').addEventListener('click', () => navigateTo('home'));
+        document.getElementById('btn-pause-back').addEventListener('click', () => { renderHub('games'); navigateTo('hub'); });
+        document.getElementById('btn-pause-home').addEventListener('click', () => navigateTo('home'));
+
+        document.getElementById('btn-pause').addEventListener('click', togglePause);
+        document.getElementById('btn-resume').addEventListener('click', () => { if (isPaused) togglePause(); });
+
+        function togglePause() {
+            if (currentView !== 'game') return;
+            isPaused = !isPaused;
+            pauseOverlay.classList.toggle('active', isPaused);
+            if (isPaused) {
+                if (soundOn && gainNode) gainNode.gain.value = 0;
+                resetInputs();
+            } else {
+                lastTime = performance.now();
+            }
+        }
+
+        function exitFullscreenSafe() {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+        }
+        function toggleFullscreen() {
+            const el = gameContainer;
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+                else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            } else {
+                exitFullscreenSafe();
+            }
+        }
+        btnFullscreen.addEventListener('click', toggleFullscreen);
+        const onFsChange = () => {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            btnFullscreen.textContent = isFs ? '🗗' : '⛶';
+            setTimeout(resizeCanvas, 100);
+        };
+        document.addEventListener('fullscreenchange', onFsChange);
+        document.addEventListener('webkitfullscreenchange', onFsChange);
+
+        // ============================================================
+        // 4. %100 ÇEVRİMDIŞI 3D CANVAS MOTORU (SIFIR CDN BAĞIMLILIĞI)
+        // ============================================================
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const mmCanvas = document.getElementById('minimap');
+        const mmCtx = mmCanvas.getContext('2d');
+
+        let W = 1, H = 1, FOCAL = 460;
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            W = window.innerWidth;
+            H = window.innerHeight;
+            canvas.width = Math.max(1, Math.floor(W * dpr));
+            canvas.height = Math.max(1, Math.floor(H * dpr));
+            canvas.style.width = W + 'px';
+            canvas.style.height = H + 'px';
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            FOCAL = Math.min(W, H) * 0.85;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Dünya sabitleri
+        const MAP_LIMIT = 1100;
+        const MAX_ALT = 200;
+        const BLOCK_STEP = 130;
+        const ROAD_WIDTH = 22;
+        const DRONE_RADIUS = 2.0;
+
+        let worldBuilt = false;
+        const buildings = [];
+        const trees = [];
+        const clouds = [];
+        const cars = [];
+        const birds = [];
+        const planes = [];
+        const rings = [];
+
+        // Oyuncu durumu
+        const drone = { x: 0, y: 18, z: 0, yaw: 0, speed: 0, pitch: 0, roll: 0 };
+        let score = 0;
+        let isNight = false;
+        let isFPV = false;
+        let shake = 0;
+        let bumpCooldown = 0;
+        let lastTime = 0;
+        let propAngle = 0;
+
+        // Kontroller
+        let joyX = 0, joyY = 0, joyPointerId = null;
+        let altUp = false, altDown = false, turboOn = false;
+        const keys = {};
+
+        function resetInputs() {
+            joyX = 0; joyY = 0; joyPointerId = null;
+            altUp = false; altDown = false; turboOn = false;
+            document.getElementById('joystick-knob').style.transform = 'translate(0px, 0px)';
+            ['alt-up', 'alt-down', 'btn-turbo'].forEach(id => document.getElementById(id).classList.remove('pressed'));
+            for (const k in keys) keys[k] = false;
+        }
+
+        // Ses (Web Audio API - tamamen yerel/çevrimdışı)
+        let audioCtx = null, osc = null, gainNode = null, soundOn = false;
+        function toggleSound() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                audioCtx = new AC();
+                osc = audioCtx.createOscillator();
+                gainNode = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.value = 80;
+                gainNode.gain.value = 0;
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc.start();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            soundOn = !soundOn;
+            document.getElementById('btn-sound').textContent = soundOn ? 'SES: AÇIK' : 'SES: KAPALI';
+            if (!soundOn && gainNode) gainNode.gain.value = 0;
+        }
+        function playBeep(freq, dur, vol = 0.08) {
+            if (!soundOn || !audioCtx) return;
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.frequency.value = freq;
+            g.gain.value = vol;
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + dur);
+        }
+
+        // Çoklu dokunmatik Joystick
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        function handleJoyMove(clientX, clientY) {
+            const rect = joyZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            let dx = clientX - cx, dy = clientY - cy;
+            const maxR = 38;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            joyX = dx / maxR;
+            joyY = dy / maxR;
+        }
+        joyZone.addEventListener('pointerdown', (e) => {
+            if (joyPointerId !== null) return;
+            e.preventDefault();
+            joyPointerId = e.pointerId;
+            try { joyZone.setPointerCapture(e.pointerId); } catch (_) {}
+            handleJoyMove(e.clientX, e.clientY);
+        });
+        joyZone.addEventListener('pointermove', (e) => {
+            if (e.pointerId !== joyPointerId) return;
+            e.preventDefault();
+            handleJoyMove(e.clientX, e.clientY);
+        });
+        const endJoy = (e) => {
+            if (e.pointerId !== joyPointerId) return;
+            joyPointerId = null; joyX = 0; joyY = 0;
+            joyKnob.style.transform = 'translate(0px, 0px)';
+        };
+        joyZone.addEventListener('pointerup', endJoy);
+        joyZone.addEventListener('pointercancel', endJoy);
+
+        function bindHoldBtn(id, onDown, onUp) {
+            const el = document.getElementById(id);
+            el.addEventListener('pointerdown', (e) => { e.preventDefault(); el.classList.add('pressed'); onDown(); });
+            const rel = () => { el.classList.remove('pressed'); onUp(); };
+            el.addEventListener('pointerup', rel);
+            el.addEventListener('pointercancel', rel);
+            el.addEventListener('pointerleave', rel);
+        }
+        bindHoldBtn('alt-up', () => altUp = true, () => altUp = false);
+        bindHoldBtn('alt-down', () => altDown = true, () => altDown = false);
+        bindHoldBtn('btn-turbo', () => turboOn = true, () => turboOn = false);
+
+        document.getElementById('btn-cam').addEventListener('click', () => { isFPV = !isFPV; });
+        document.getElementById('btn-sound').addEventListener('click', toggleSound);
+        document.getElementById('btn-day').addEventListener('click', () => { isNight = !isNight; });
+
+        window.addEventListener('keydown', (e) => {
+            if (currentView !== 'game') return;
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+            keys[e.code] = true;
+            if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+            if (e.code === 'KeyC') isFPV = !isFPV;
+            if (e.code === 'KeyM') toggleSound();
+            if (e.code === 'KeyN') isNight = !isNight;
+            if (e.code === 'KeyF') toggleFullscreen();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+        // Dünya oluşturma
+        function buildWorld() {
+            if (worldBuilt) return;
+            worldBuilt = true;
+
+            const palette = ['#e74c3c', '#3b82f6', '#8b5cf6', '#f59e0b', '#14b8a6', '#ec4899', '#6366f1', '#475569'];
+            const roadCoords = [];
+            for (let c = -910; c <= 910; c += BLOCK_STEP) roadCoords.push(c);
+
+            for (let bx = -780; bx <= 780; bx += BLOCK_STEP) {
+                for (let bz = -780; bz <= 780; bz += BLOCK_STEP) {
+                    if (Math.hypot(bx, bz) < 110) continue;
+                    if (Math.random() < 0.2) {
+                        for (let t = 0; t < 4; t++) {
+                            const tx = bx + (Math.random() - 0.5) * 65;
+                            const tz = bz + (Math.random() - 0.5) * 65;
+                            const h = 10 + Math.random() * 8;
+                            trees.push({ x: tx, z: tz, h, r: 5 + Math.random() * 2.5 });
+                        }
+                    } else {
+                        const offsets = [[-24, -24], [24, -24], [-24, 24], [24, 24]];
+                        for (const [ox, oz] of offsets) {
+                            if (Math.random() < 0.22) continue;
+                            const w = 18 + Math.random() * 14;
+                            const d = 18 + Math.random() * 14;
+                            const distC = Math.hypot(bx, bz);
+                            const maxH = distC < 380 ? 120 : 62;
+                            const h = 18 + Math.random() * maxH;
+                            const color = palette[Math.floor(Math.random() * palette.length)];
+                            buildings.push({ x: bx + ox, z: bz + oz, hw: w / 2, hd: d / 2, h, color });
+                        }
+                    }
+                }
+            }
+
+            // Bulutlar
+            for (let i = 0; i < 42; i++) {
+                clouds.push({
+                    x: (Math.random() - 0.5) * 2000,
+                    y: 140 + Math.random() * 75,
+                    z: (Math.random() - 0.5) * 2000,
+                    r: 22 + Math.random() * 20,
+                    speed: 0.08 + Math.random() * 0.14
+                });
+            }
+
+            // Arabalar
+            const carColors = ['#ef4444', '#3b82f6', '#facc15', '#ffffff', '#10b981', '#f97316'];
+            for (let i = 0; i < 55; i++) {
+                const axis = Math.random() > 0.5 ? 'x' : 'z';
+                const dir = Math.random() > 0.5 ? 1 : -1;
+                const road = roadCoords[Math.floor(Math.random() * roadCoords.length)];
+                const posAlong = (Math.random() - 0.5) * 1600;
+                cars.push({
+                    x: axis === 'x' ? posAlong : road - dir * 5.2,
+                    z: axis === 'z' ? posAlong : road + dir * 5.2,
+                    axis, dir,
+                    speed: 0.45 + Math.random() * 0.55,
+                    color: carColors[Math.floor(Math.random() * carColors.length)]
+                });
+            }
+
+            // Kuşlar
+            for (let i = 0; i < 32; i++) {
+                birds.push({
+                    cx: (Math.random() - 0.5) * 800,
+                    cz: (Math.random() - 0.5) * 800,
+                    alt: 32 + Math.random() * 80,
+                    radius: 55 + Math.random() * 140,
+                    angle: Math.random() * Math.PI * 2,
+                    speed: 0.008 + Math.random() * 0.008,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            // Uçaklar
+            for (let i = 0; i < 5; i++) {
+                planes.push({
+                    alt: 130 + Math.random() * 55,
+                    radius: 320 + Math.random() * 520,
+                    angle: Math.random() * Math.PI * 2,
+                    speed: (0.0014 + Math.random() * 0.0012) * (Math.random() > 0.5 ? 1 : -1)
+                });
+            }
+
+            // Halkalar
+            for (let i = 0; i < 22; i++) spawnRing();
+        }
+
+        function isInsideBuilding(x, y, z, pad = 9) {
+            for (const b of buildings) {
+                if (y < b.h + 4 && Math.abs(x - b.x) < b.hw + pad && Math.abs(z - b.z) < b.hd + pad) return true;
+            }
+            return false;
+        }
+        const ringPalette = ['#facc15', '#22d3ee', '#f472b6', '#4ade80'];
+        function spawnRing() {
+            let rx = 0, ry = 45, rz = 0;
+            for (let a = 0; a < 20; a++) {
+                rx = (Math.random() - 0.5) * 1450;
+                ry = 16 + Math.random() * 135;
+                rz = (Math.random() - 0.5) * 1450;
+                if (!isInsideBuilding(rx, ry, rz)) break;
+            }
+            rings.push({
+                x: rx, y: ry, z: rz, baseY: ry,
+                phase: Math.random() * Math.PI * 2,
+                color: ringPalette[Math.floor(Math.random() * ringPalette.length)]
+            });
+        }
+
+        function launchDroneGame() {
+            buildWorld();
+            resizeCanvas();
+            navigateTo('game');
+            isPaused = false;
+            pauseOverlay.classList.remove('active');
+            if (!gameRunning) {
+                gameRunning = true;
+                lastTime = performance.now();
+                animFrameId = requestAnimationFrame(loop);
+            }
+        }
+        function stopGameLoop() {
+            gameRunning = false;
+            if (animFrameId !== null) {
+                cancelAnimationFrame(animFrameId);
+                animFrameId = null;
+            }
+        }
+
+        function triggerBump() {
+            drone.speed = -Math.max(0.25, Math.abs(drone.speed) * 0.45);
+            if (bumpCooldown <= 0) {
+                bumpCooldown = 18;
+                shake = 0.7;
+                const flash = document.getElementById('bump-flash');
+                flash.style.opacity = '1';
+                setTimeout(() => { flash.style.opacity = '0'; }, 120);
+                playBeep(170, 0.09);
+            }
+        }
+
+        // 3D -> 2D Perspektif Dönüşümü
+        function project(wx, wy, wz, camX, camY, camZ, sinY, cosY, sinP, cosP) {
+            const dx = wx - camX;
+            const dy = wy - camY;
+            const dz = wz - camZ;
+
+            // Kamera yaw dönüşü (ileri yön: -sinY, -cosY)
+            const rx = dx * cosY - dz * sinY;
+            const rz0 = -dx * sinY - dz * cosY;
+
+            // Pitch dönüşü
+            const ry = dy * cosP - rz0 * sinP;
+            const rz = dy * sinP + rz0 * cosP;
+
+            if (rz <= 0.8) return null;
+            const scale = FOCAL / rz;
+            return {
+                x: W * 0.5 + rx * scale,
+                y: H * 0.5 - ry * scale,
+                z: rz,
+                scale
+            };
+        }
+
+        function drawQuad(p1, p2, p3, p4, fill, stroke) {
+            if (!p1 || !p2 || !p3 || !p4) return;
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.lineTo(p4.x, p4.y);
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.7; ctx.stroke(); }
+        }
+
+        function shadeHex(hex, factor) {
+            const num = parseInt(hex.slice(1), 16);
+            const r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
+            const g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
+            const b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
+            return `rgb(${r},${g},${b})`;
+        }
+
+        function drawMinimap() {
+            const s = 94, r = s / 2;
+            mmCtx.clearRect(0, 0, s, s);
+            mmCtx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+            mmCtx.fillRect(0, 0, s, s);
+
+            const range = 420;
+            const scale = (r - 6) / range;
+            const sinY = Math.sin(drone.yaw), cosY = Math.cos(drone.yaw);
+
+            function toMap(wx, wz) {
+                const dx = wx - drone.x, dz = wz - drone.z;
+                const mx = dx * cosY - dz * sinY;
+                const my = dx * sinY + dz * cosY;
+                return { x: r + mx * scale, y: r + my * scale };
+            }
+
+            // Binalar
+            mmCtx.fillStyle = 'rgba(148, 163, 184, 0.48)';
+            for (const b of buildings) {
+                if (Math.abs(b.x - drone.x) > range || Math.abs(b.z - drone.z) > range) continue;
+                const p = toMap(b.x, b.z);
+                mmCtx.fillRect(p.x - 2, p.y - 2, 4, 4);
+            }
+            // Halkalar
+            mmCtx.fillStyle = '#facc15';
+            for (const ring of rings) {
+                const p = toMap(ring.x, ring.z);
+                const d = Math.hypot(p.x - r, p.y - r);
+                if (d < r - 4) {
+                    mmCtx.beginPath(); mmCtx.arc(p.x, p.y, 2.5, 0, Math.PI * 2); mmCtx.fill();
+                }
+            }
+            // İHA (merkez üçgen)
+            mmCtx.fillStyle = '#38bdf8';
+            mmCtx.beginPath();
+            mmCtx.moveTo(r, r - 5);
+            mmCtx.lineTo(r - 4, r + 4);
+            mmCtx.lineTo(r + 4, r + 4);
+            mmCtx.closePath();
+            mmCtx.fill();
+        }
+
+        function loop(time) {
+            if (!gameRunning) return;
+            animFrameId = requestAnimationFrame(loop);
+            if (isPaused) return;
+
+            const dt = Math.min(2.2, Math.max(0.25, (time - lastTime) / 16.6667));
+            lastTime = time;
+            if (bumpCooldown > 0) bumpCooldown--;
+
+            // Hareketli dünya
+            for (const c of clouds) {
+                c.x += c.speed * dt;
+                if (c.x > 1050) c.x = -1050;
+            }
+            for (const car of cars) {
+                const delta = car.speed * car.dir * dt;
+                if (car.axis === 'x') {
+                    car.x += delta;
+                    if (car.x > 960) car.x = -960;
+                    if (car.x < -960) car.x = 960;
+                } else {
+                    car.z += delta;
+                    if (car.z > 960) car.z = -960;
+                    if (car.z < -960) car.z = 960;
+                }
+            }
+            for (const b of birds) b.angle += b.speed * dt;
+            for (const pl of planes) pl.angle += pl.speed * dt;
+
+            // Kontroller
+            const kbY = (keys['KeyW'] || keys['ArrowUp'] ? -1 : 0) + (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
+            const kbX = (keys['KeyA'] || keys['ArrowLeft'] ? -1 : 0) + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
+            const moveY = Math.abs(joyY) > 0.05 ? joyY : kbY;
+            const moveX = Math.abs(joyX) > 0.05 ? joyX : kbX;
+            const goUp = altUp || keys['Space'] || keys['KeyE'];
+            const goDown = altDown || keys['ShiftLeft'] || keys['KeyQ'];
+            const turbo = turboOn || keys['ShiftRight'];
+
+            const maxSpeed = turbo ? 3.2 : 2.15;
+            const accel = turbo ? 0.12 : 0.075;
+            drone.speed += (-moveY) * accel * dt;
+            drone.speed *= Math.pow(0.955, dt);
+            drone.speed = Math.max(-1.25, Math.min(maxSpeed, drone.speed));
+            drone.yaw -= moveX * 0.044 * dt;
+
+            const prevX = drone.x, prevZ = drone.z;
+            if (goUp) drone.y += 0.68 * dt;
+            if (goDown) drone.y -= 0.68 * dt;
+            if (drone.y < 1.8) drone.y = 1.8;
+
+            const altWarn = document.getElementById('alt-warning');
+            if (drone.y >= MAX_ALT) { drone.y = MAX_ALT; altWarn.style.display = 'block'; }
+            else altWarn.style.display = 'none';
+
+            const nextX = Math.max(-MAP_LIMIT, Math.min(MAP_LIMIT, drone.x - Math.sin(drone.yaw) * drone.speed * dt));
+            const nextZ = Math.max(-MAP_LIMIT, Math.min(MAP_LIMIT, drone.z - Math.cos(drone.yaw) * drone.speed * dt));
+
+            // Kaymalı çarpışma
+            let hitX = false, hitZ = false;
+            for (const b of buildings) {
+                if (drone.y < b.h + 1.0) {
+                    if (Math.abs(nextX - b.x) < b.hw + DRONE_RADIUS && Math.abs(prevZ - b.z) < b.hd + DRONE_RADIUS) hitX = true;
+                    if (Math.abs(prevX - b.x) < b.hw + DRONE_RADIUS && Math.abs(nextZ - b.z) < b.hd + DRONE_RADIUS) hitZ = true;
+                }
+            }
+            drone.x = hitX ? prevX : nextX;
+            drone.z = hitZ ? prevZ : nextZ;
+            if (hitX || hitZ) triggerBump();
+
+            drone.pitch += (-drone.speed * 0.14 - drone.pitch) * 0.15;
+            drone.roll += (-moveX * 0.25 - drone.roll) * 0.15;
+            propAngle += (0.45 + Math.abs(drone.speed) * 0.25) * dt;
+
+            if (soundOn && osc && gainNode) {
+                osc.frequency.value = 78 + Math.abs(drone.speed) * 125;
+                gainNode.gain.value = 0.028 + Math.abs(drone.speed) * 0.018;
+            }
+
+            // Halkalar ve pusula
+            let nearest = null, minDist = Infinity;
+            for (let i = rings.length - 1; i >= 0; i--) {
+                const r = rings[i];
+                r.y = r.baseY + Math.sin(time * 0.0022 + r.phase) * 1.6;
+                const d = Math.hypot(r.x - drone.x, r.y - drone.y, r.z - drone.z);
+                if (d < minDist) { minDist = d; nearest = r; }
+                if (d < 8.5) {
+                    rings.splice(i, 1);
+                    score += 100;
+                    document.getElementById('score').textContent = score;
+                    if (score > (savedState.bestScore || 0)) {
+                        savedState.bestScore = score;
+                        saveState(savedState);
+                        document.getElementById('best-score').textContent = score;
+                    }
+                    playBeep(660, 0.14);
+                    spawnRing();
+                }
+            }
+            if (nearest) {
+                const angTo = Math.atan2(-(nearest.x - drone.x), -(nearest.z - drone.z));
+                const rel = (drone.yaw - angTo) * (180 / Math.PI);
+                document.getElementById('compass-arrow').style.transform = `rotate(${rel}deg)`;
+                document.getElementById('compass-dist').textContent = Math.round(minDist) + 'm';
+            }
+
+            // --- ÇİZİM ---
+            const camDist = isFPV ? -1.0 : 15.0;
+            const camHeight = isFPV ? 0.5 : 6.0;
+            let camX = drone.x + Math.sin(drone.yaw) * camDist;
+            let camY = drone.y + camHeight;
+            let camZ = drone.z + Math.cos(drone.yaw) * camDist;
+            if (shake > 0.02) {
+                camX += (Math.random() - 0.5) * shake;
+                camY += (Math.random() - 0.5) * shake;
+                shake *= Math.pow(0.84, dt);
+            } else shake = 0;
+
+            const camPitch = isFPV ? drone.pitch * 0.5 : -0.14;
+            const sinY = Math.sin(drone.yaw), cosY = Math.cos(drone.yaw);
+            const sinP = Math.sin(camPitch), cosP = Math.cos(camPitch);
+
+            const horizonY = Math.max(0, Math.min(H, H * 0.5 + Math.tan(camPitch) * FOCAL));
+
+            // Gökyüzü
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 1);
+            if (isNight) {
+                skyGrad.addColorStop(0, '#040814');
+                skyGrad.addColorStop(1, '#111c3a');
+            } else {
+                skyGrad.addColorStop(0, '#2563eb');
+                skyGrad.addColorStop(1, '#93c5fd');
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, W, horizonY + 2);
+
+            // Zemin
+            const gGrad = ctx.createLinearGradient(0, horizonY, 0, H);
+            if (isNight) {
+                gGrad.addColorStop(0, '#0f1f1c');
+                gGrad.addColorStop(1, '#091412');
+            } else {
+                gGrad.addColorStop(0, '#3da35d');
+                gGrad.addColorStop(1, '#1e6b3a');
+            }
+            ctx.fillStyle = gGrad;
+            ctx.fillRect(0, horizonY, W, H - horizonY);
+
+            // Uzaklık sıralı nesneler
+            const renderList = [];
+            const viewRange = 680;
+            const shadeMult = isNight ? 0.42 : 1.0;
+
+            for (const b of buildings) {
+                const dist = Math.hypot(b.x - camX, b.z - camZ);
+                if (dist > viewRange) continue;
+                renderList.push({ type: 'building', dist, obj: b });
+            }
+            for (const t of trees) {
+                const dist = Math.hypot(t.x - camX, t.z - camZ);
+                if (dist > viewRange * 0.75) continue;
+                renderList.push({ type: 'tree', dist, obj: t });
+            }
+            for (const car of cars) {
+                const dist = Math.hypot(car.x - camX, car.z - camZ);
+                if (dist > viewRange * 0.65) continue;
+                renderList.push({ type: 'car', dist, obj: car });
+            }
+            for (const r of rings) {
+                const dist = Math.hypot(r.x - camX, r.z - camZ);
+                if (dist > viewRange) continue;
+                renderList.push({ type: 'ring', dist, obj: r });
+            }
+            for (const c of clouds) {
+                const dist = Math.hypot(c.x - camX, c.z - camZ);
+                if (dist > 950) continue;
+                renderList.push({ type: 'cloud', dist, obj: c });
+            }
+            for (const bd of birds) {
+                const bx = bd.cx + Math.cos(bd.angle) * bd.radius;
+                const bz = bd.cz + Math.sin(bd.angle) * bd.radius;
+                const dist = Math.hypot(bx - camX, bz - camZ);
+                if (dist > 500) continue;
+                renderList.push({ type: 'bird', dist, x: bx, y: bd.alt, z: bz, phase: bd.phase });
+            }
+            for (const pl of planes) {
+                const px = Math.cos(pl.angle) * pl.radius;
+                const pz = Math.sin(pl.angle) * pl.radius;
+                const dist = Math.hypot(px - camX, pz - camZ);
+                if (dist > 1100) continue;
+                renderList.push({ type: 'plane', dist, x: px, y: pl.alt, z: pz });
+            }
+
+            renderList.sort((a, b) => b.dist - a.dist);
+
+            for (const item of renderList) {
+                if (item.type === 'building') {
+                    const b = item.obj;
+                    const x0 = b.x - b.hw, x1 = b.x + b.hw, z0 = b.z - b.hd, z1 = b.z + b.hd;
+                    const p000 = project(x0, 0, z0, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p100 = project(x1, 0, z0, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p101 = project(x1, 0, z1, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p001 = project(x0, 0, z1, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p010 = project(x0, b.h, z0, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p110 = project(x1, b.h, z0, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p111 = project(x1, b.h, z1, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const p011 = project(x0, b.h, z1, camX, camY, camZ, sinY, cosY, sinP, cosP);
+
+                    const stroke = isNight ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.18)';
+                    if (camZ < z0) drawQuad(p000, p100, p110, p010, shadeHex(b.color, 0.9 * shadeMult), stroke);
+                    if (camZ > z1) drawQuad(p101, p001, p011, p111, shadeHex(b.color, 0.78 * shadeMult), stroke);
+                    if (camX < x0) drawQuad(p001, p000, p010, p011, shadeHex(b.color, 0.68 * shadeMult), stroke);
+                    if (camX > x1) drawQuad(p100, p101, p111, p110, shadeHex(b.color, 0.85 * shadeMult), stroke);
+                    if (camY > b.h) drawQuad(p010, p110, p111, p011, shadeHex(b.color, 1.05 * shadeMult), stroke);
+                } else if (item.type === 'tree') {
+                    const t = item.obj;
+                    const base = project(t.x, 0, t.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    const top = project(t.x, t.h, t.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    if (!base || !top) continue;
+                    ctx.strokeStyle = isNight ? '#3d281f' : '#6d4c41';
+                    ctx.lineWidth = Math.max(1.5, base.scale * 1.4);
+                    ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(top.x, top.y); ctx.stroke();
+                    ctx.fillStyle = isNight ? '#114d2e' : '#2ecc71';
+                    ctx.beginPath(); ctx.arc(top.x, top.y, Math.max(2, top.scale * t.r), 0, Math.PI * 2); ctx.fill();
+                } else if (item.type === 'car') {
+                    const c = item.obj;
+                    const p = project(c.x, 1.0, c.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    if (!p) continue;
+                    const sz = Math.max(2, p.scale * 2.6);
+                    ctx.fillStyle = c.color;
+                    ctx.fillRect(p.x - sz, p.y - sz * 0.45, sz * 2, sz * 0.9);
+                    if (isNight) {
+                        ctx.fillStyle = 'rgba(254,240,138,0.85)';
+                        ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.5, sz * 0.25), 0, Math.PI * 2); ctx.fill();
+                    }
+                } else if (item.type === 'ring') {
+                    const r = item.obj;
+                    const p = project(r.x, r.y, r.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    if (!p) continue;
+                    const rad = Math.max(3, p.scale * 7.0);
+                    ctx.strokeStyle = r.color;
+                    ctx.lineWidth = Math.max(1.8, p.scale * 1.1);
+                    ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, Math.PI * 2); ctx.stroke();
+                } else if (item.type === 'cloud') {
+                    const c = item.obj;
+                    const p = project(c.x, c.y, c.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    if (!p) continue;
+                    const rad = Math.max(6, p.scale * c.r);
+                    ctx.fillStyle = isNight ? 'rgba(148,163,184,0.22)' : 'rgba(255,255,255,0.68)';
+                    ctx.beginPath(); ctx.ellipse(p.x, p.y, rad * 1.4, rad * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+                } else if (item.type === 'bird') {
+                    const p = project(item.x, item.y, item.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    if (!p) continue;
+                    const flap = Math.sin(time * 0.015 + item.phase) * 0.8;
+                    const w = Math.max(2.5, p.scale * 2.2);
+                    ctx.strokeStyle = isNight ? '#cbd5e1' : '#1e293b';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(p.x - w, p.y + w * flap);
+                    ctx.lineTo(p.x, p.y);
+                    ctx.lineTo(p.x + w, p.y + w * flap);
+                    ctx.stroke();
+                } else if (item.type === 'plane') {
+                    const p = project(item.x, item.y, item.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                    if (!p) continue;
+                    const s = Math.max(4, p.scale * 8);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(p.x - s, p.y - s * 0.12, s * 2, s * 0.24);
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath(); ctx.arc(p.x - s, p.y, Math.max(1.5, s * 0.12), 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#22c55e';
+                    ctx.beginPath(); ctx.arc(p.x + s, p.y, Math.max(1.5, s * 0.12), 0, Math.PI * 2); ctx.fill();
+                }
+            }
+
+            // 3. Şahıs İHA Çizimi
+            if (!isFPV) {
+                const dp = project(drone.x, drone.y, drone.z, camX, camY, camZ, sinY, cosY, sinP, cosP);
+                if (dp) {
+                    ctx.save();
+                    ctx.translate(dp.x, dp.y);
+                    ctx.rotate(drone.roll);
+                    const s = Math.max(14, dp.scale * 2.1);
+
+                    // Kollar
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(-s * 1.4, -s * 0.45); ctx.lineTo(s * 1.4, s * 0.45);
+                    ctx.moveTo(s * 1.4, -s * 0.45); ctx.lineTo(-s * 1.4, s * 0.45);
+                    ctx.stroke();
+
+                    // Pervaneler
+                    const pCoords = [[-1.4, -0.45, '#ff0055'], [1.4, -0.45, '#ff0055'], [-1.4, 0.45, '#00ffcc'], [1.4, 0.45, '#00ffcc']];
+                    for (const [px, py, col] of pCoords) {
+                        ctx.save();
+                        ctx.translate(px * s, py * s);
+                        ctx.strokeStyle = col;
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, s * 0.55, propAngle, propAngle + Math.PI * 1.4);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    // Gövde
+                    ctx.fillStyle = '#0f172a';
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.roundRect(-s * 0.55, -s * 0.35, s * 1.1, s * 0.7, 6);
+                    ctx.fill(); ctx.stroke();
+
+                    // Arka LED
+                    ctx.fillStyle = '#22d3ee';
+                    ctx.beginPath(); ctx.arc(0, 0, s * 0.14, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+                }
+            } else {
+                // FPV nişangah
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(W / 2 - 14, H / 2); ctx.lineTo(W / 2 + 14, H / 2);
+                ctx.moveTo(W / 2, H / 2 - 14); ctx.lineTo(W / 2, H / 2 + 14);
+                ctx.stroke();
+            }
+
+            // Minimap ve HUD güncelle
+            drawMinimap();
+            document.getElementById('altitude').textContent = Math.round(drone.y);
+            document.getElementById('speed').textContent = Math.round(Math.abs(drone.speed * 100));
+        }
+
+        // Başlangıçta ana ekranı ayarla
+        try { history.replaceState({ view: 'home' }, '', '#home'); } catch (_) {}
+    })();
+    </script>
+</body>
+</html>
