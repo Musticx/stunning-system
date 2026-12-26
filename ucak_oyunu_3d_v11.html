@@ -1,0 +1,2232 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none';">
+    <title>Başkanlık Uçuş & Hava Savunma Simülatörü 3D v11</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        button, .plane-card, .mini-btn, .ctrl-btn, .modal-btn, .btn-primary, .btn-secondary { touch-action: manipulation; }
+        body {
+            overflow: hidden;
+            background-color: #0b132b;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #f8fafc;
+        }
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+        }
+        #rotate-warning {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            z-index: 9999;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+        @media screen and (orientation: portrait) {
+            #rotate-warning { display: flex; }
+        }
+        .rotate-icon {
+            font-size: 52px;
+            margin-bottom: 14px;
+            animation: rot 2s infinite ease-in-out;
+        }
+        @keyframes rot {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-90deg); }
+        }
+        #main-menu {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.97));
+            backdrop-filter: blur(8px);
+            z-index: 500;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        #main-menu h1 {
+            font-size: clamp(20px, 3.2vw, 30px);
+            color: #38bdf8;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            text-align: center;
+        }
+        #main-menu p.sub {
+            color: #94a3b8;
+            font-size: 13px;
+            margin-bottom: 18px;
+            text-align: center;
+        }
+        .plane-grid {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 780px;
+            margin-bottom: 20px;
+        }
+        .plane-card {
+            width: 170px;
+            background: rgba(30, 41, 59, 0.88);
+            border: 2px solid rgba(148, 163, 184, 0.25);
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+        .plane-card.selected {
+            border-color: #38bdf8;
+            background: rgba(14, 165, 233, 0.18);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+        }
+        .plane-card h3 { font-size: 14px; color: #f8fafc; margin-bottom: 4px; }
+        .plane-card .tag {
+            display: inline-block;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: #0f172a;
+            color: #38bdf8;
+            margin-bottom: 6px;
+        }
+        .plane-card p { font-size: 11px; color: #cbd5e1; line-height: 1.35; }
+        .menu-actions { display: flex; gap: 12px; align-items: center; }
+        .btn-primary {
+            padding: 12px 34px;
+            font-size: 16px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            color: #020617;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .btn-secondary {
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            background: rgba(30, 41, 59, 0.9);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        #hud { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+        .hud-top-left { position: absolute; top: 10px; left: 12px; display: flex; flex-direction: column; gap: 6px; }
+        .telemetry-bar {
+            background: rgba(15, 23, 42, 0.74);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 10px;
+            padding: 6px 12px;
+            display: flex;
+            gap: 11px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+        .telemetry-bar span { color: #f8fafc; font-family: monospace; font-size: 13px; }
+        .status-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+        .badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .badge.war { color: #f87171; border-color: rgba(248, 113, 113, 0.5); }
+        .badge.peace { color: #4ade80; border-color: rgba(74, 222, 128, 0.5); }
+        .badge.scan { color: #38bdf8; border-color: rgba(56, 189, 248, 0.5); }
+        .hud-top-right { position: absolute; top: 10px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+        #minimap-box {
+            width: 126px;
+            height: 126px;
+            background: rgba(2, 6, 23, 0.88);
+            border: 2px solid rgba(56, 189, 248, 0.55);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+        #minimap { width: 100%; height: 100%; display: block; }
+        .hud-mini-btns {
+            display: grid;
+            grid-template-columns: repeat(2, auto);
+            gap: 6px;
+            justify-content: end;
+            pointer-events: auto;
+        }
+        .mini-btn {
+            background: rgba(15, 23, 42, 0.86);
+            color: #e2e8f0;
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 10.5px;
+            font-weight: 600;
+            line-height: 1;
+            min-height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, transform 0.1s;
+        }
+        .mini-btn:active { transform: scale(0.96); }
+        .mini-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+        #alert-banner {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(127, 29, 29, 0.9);
+            border: 1px solid #f87171;
+            color: #fecaca;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 12px;
+            border-radius: 8px;
+            display: none;
+            white-space: nowrap;
+        }
+        #toast-banner {
+            position: absolute;
+            top: 44px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid #38bdf8;
+            color: #e0f2fe;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 8px;
+            display: none;
+            white-space: nowrap;
+        }
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 34px;
+            height: 34px;
+            transform: translate(-50%, -50%);
+            border: 1.5px solid rgba(255,255,255,0.4);
+            border-radius: 50%;
+        }
+        .controls-left { position: absolute; bottom: 18px; left: 22px; pointer-events: auto; }
+        #joystick-base {
+            width: 112px;
+            height: 112px;
+            background: rgba(15, 23, 42, 0.45);
+            border: 2px solid rgba(148, 163, 184, 0.45);
+            border-radius: 50%;
+            position: relative;
+            backdrop-filter: blur(6px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+        #joystick-knob {
+            width: 44px;
+            height: 44px;
+            background: rgba(56, 189, 248, 0.92);
+            border: 2px solid #f8fafc;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 2px 10px rgba(56, 189, 248, 0.45);
+        }
+        .controls-right { position: absolute; bottom: 18px; right: 22px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: auto; }
+        .ctrl-row { display: grid; grid-template-columns: repeat(2, 108px); gap: 8px; }
+        .ctrl-btn {
+            width: 108px;
+            height: 44px;
+            padding: 0 10px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(148, 163, 184, 0.42);
+            background: rgba(15, 23, 42, 0.8);
+            color: #f8fafc;
+            font-size: 11.5px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            transition: background 0.12s, transform 0.08s;
+        }
+        .ctrl-btn:active { background: rgba(56, 189, 248, 0.82); border-color: #fff; transform: scale(0.96); }
+        #btn-fire-radar { background: rgba(185, 28, 28, 0.82); border-color: rgba(248, 113, 113, 0.65); }
+        #btn-brake { background: rgba(180, 83, 9, 0.8); border-color: rgba(251, 191, 36, 0.6); }
+        #btn-thr-up { background: rgba(21, 128, 61, 0.8); border-color: rgba(74, 222, 128, 0.6); }
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.76);
+            backdrop-filter: blur(6px);
+            z-index: 300;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .modal-card {
+            background: #0f172a;
+            border: 2px solid #38bdf8;
+            border-radius: 16px;
+            padding: 20px;
+            width: 100%;
+            max-width: 460px;
+            text-align: center;
+            box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+        }
+        .modal-card h2 { font-size: 19px; color: #38bdf8; margin-bottom: 6px; }
+        .modal-card p { font-size: 12px; color: #94a3b8; margin-bottom: 16px; }
+        .modal-btns { display: flex; flex-direction: column; gap: 9px; }
+        .modal-btn {
+            padding: 11px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: #1e293b;
+            color: #f8fafc;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .modal-btn.blue { background: #0284c7; border-color: #38bdf8; }
+        .modal-btn.green { background: #15803d; border-color: #4ade80; }
+        .modal-btn.amber { background: #b45309; border-color: #fbbf24; }
+        .modal-btn.red { background: #b91c1c; border-color: #f87171; }
+
+        .cmd-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.88);
+            backdrop-filter: blur(8px);
+            z-index: 420;
+            justify-content: center;
+            align-items: center;
+            padding: 14px;
+        }
+        .cmd-panel {
+            width: 100%;
+            max-width: 920px;
+            height: 88vh;
+            background: #0f172a;
+            border: 2px solid #38bdf8;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.75);
+        }
+        .cmd-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: rgba(15, 23, 42, 0.96);
+            border-bottom: 1px solid rgba(148,163,184,0.25);
+        }
+        .cmd-header h2 { font-size: 16px; color: #38bdf8; }
+        .cmd-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 8px 14px;
+            overflow-x: auto;
+            background: #0b132b;
+            border-bottom: 1px solid rgba(148,163,184,0.2);
+        }
+        .cmd-tab {
+            padding: 6px 11px;
+            border-radius: 8px;
+            border: 1px solid rgba(148,163,184,0.3);
+            background: #1e293b;
+            color: #cbd5e1;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .cmd-tab.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+        .cmd-filters {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding: 8px 14px;
+            align-items: center;
+            background: rgba(30,41,59,0.5);
+        }
+        .cmd-search {
+            flex: 1;
+            min-width: 160px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(148,163,184,0.35);
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 12px;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        .cmd-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 14px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+            gap: 10px;
+            touch-action: pan-y;
+        }
+        .unit-card {
+            background: rgba(30,41,59,0.85);
+            border: 1px solid rgba(148,163,184,0.28);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .unit-card.selected { border-color: #4ade80; box-shadow: 0 0 0 1px rgba(74,222,128,0.4); }
+        .unit-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+        .unit-name { font-size: 13px; font-weight: 700; color: #f8fafc; }
+        .unit-tag { font-size: 10px; padding: 2px 6px; border-radius: 5px; background: #0f172a; color: #38bdf8; }
+        .unit-desc { font-size: 11px; color: #94a3b8; }
+        .unit-qty-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+        .qty-btn {
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid rgba(148,163,184,0.35);
+            background: #0f172a;
+            color: #e2e8f0;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .unit-actions { display: flex; gap: 6px; margin-top: 2px; }
+        .unit-btn {
+            flex: 1;
+            padding: 6px 8px;
+            border-radius: 8px;
+            border: none;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .cmd-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 10px 16px;
+            background: #0b132b;
+            border-top: 1px solid rgba(148,163,184,0.25);
+        }
+        .cmd-summary { font-size: 12px; color: #e2e8f0; }
+    </style>
+</head>
+<body>
+    <div id="rotate-warning">
+        <div class="rotate-icon">📱</div>
+        <h2>Lütfen Telefonu Yatay Çevirin</h2>
+        <p style="margin-top:8px; color:#94a3b8;">Bu 3D uçak oyunu yatay modda oynanmak üzere tasarlanmıştır.</p>
+    </div>
+
+    <div id="game-container"></div>
+
+    <div id="main-menu">
+        <h1>Başkanlık Uçuş & Hava Savunma 3D v11</h1>
+        <p class="sub">Ülkeni havadan yönet, 5 havaalanı ve 2 askeri üs arasında uç, savaşı komuta et.</p>
+        <div class="plane-grid" id="plane-grid"></div>
+        <div class="menu-actions">
+            <button class="btn-primary" id="btn-start">BAŞLAT</button>
+            <button class="btn-secondary" id="btn-menu-fs">Tam Ekran</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div class="hud-top-left">
+            <div class="telemetry-bar">
+                <div>HIZ <span id="val-speed">0</span> kt</div>
+                <div>İRTİFA <span id="val-alt">0</span> m</div>
+                <div>GAZ <span id="val-thr">0</span>%</div>
+                <div>YAKIT <span id="val-fuel">100</span>%</div>
+                <div>YOLCU <span id="val-pax">0</span></div>
+                <div>İMHA <span id="val-kills">0</span></div>
+            </div>
+            <div class="status-badges">
+                <div class="badge war" id="badge-war">DURUM: SAVAŞ AKTİF</div>
+                <div class="badge scan" id="badge-scan">TARAMA: TEMİZ</div>
+                <div class="badge" id="badge-engine">MOTOR: AÇIK</div>
+                <div class="badge scan" id="badge-rwy" style="display:none;">PİST ÇIKIŞI</div>
+            </div>
+        </div>
+
+        <div id="alert-banner">⚠️ FÜZE YAKLAŞIYOR — SAVUNMA AKTİF</div>
+        <div id="toast-banner"></div>
+
+        <div class="hud-top-right">
+            <div id="minimap-box"><canvas id="minimap" width="126" height="126"></canvas></div>
+            <div class="hud-mini-btns">
+                <button class="mini-btn" id="btn-autopilot">Otopilot: Kapalı</button>
+                <button class="mini-btn" id="btn-engine">Motor Kapat</button>
+                <button class="mini-btn" id="btn-tod">Gündüz</button>
+                <button class="mini-btn" id="btn-sound">Ses: Açık</button>
+                <button class="mini-btn" id="btn-fs">⛶</button>
+            </div>
+        </div>
+
+        <div id="crosshair"></div>
+
+        <div class="controls-left">
+            <div id="joystick-base"><div id="joystick-knob"></div></div>
+        </div>
+
+        <div class="controls-right">
+            <div class="ctrl-row">
+                <button class="ctrl-btn" id="btn-fire-radar">FÜZE SAVUN</button>
+                <button class="ctrl-btn" id="btn-brake">FREN</button>
+            </div>
+            <div class="ctrl-row">
+                <button class="ctrl-btn" id="btn-thr-down">GAZ -</button>
+                <button class="ctrl-btn" id="btn-thr-up">GAZ +</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="airport-modal">
+        <div class="modal-card">
+            <h2 id="airport-modal-title">Havaalanı Pisti</h2>
+            <p id="airport-modal-desc">Uçak pistte hazır. Yapmak istediğiniz işlemi seçin.</p>
+            <div class="modal-btns">
+                <button class="modal-btn blue" id="opt-continue">Normal Devam Et</button>
+                <button class="modal-btn green" id="opt-pax">Yolcu Al (+24 Yolcu)</button>
+                <button class="modal-btn amber" id="opt-fuel">Gaz Al (Yakıt %100)</button>
+                <button class="modal-btn" id="opt-airborne" style="background:#0f766e; border-color:#2dd4bf;">🛫 Doğrudan Havada Başla</button>
+                <button class="modal-btn red" id="opt-war-panel" style="display:none;">⚔️ Savaşı Yönet (Askeri Komuta)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="war-modal">
+        <div class="modal-card" style="border-color:#f87171;">
+            <h2 style="color:#f87171;">Başkanlık Savaş Komuta Merkezi</h2>
+            <p id="war-status-text">Savaş devam ediyor (sürekli dinamik çatışma modu).</p>
+            <div class="modal-btns">
+                <button class="modal-btn green" id="war-ceasefire">Savaşı Durdur / Ateşkes İlan Et</button>
+                <button class="modal-btn red" id="war-resume">Savaşı Devam Ettir</button>
+                <button class="modal-btn amber" id="war-launch-missiles">Dağ Bataryalarından Füzeleri Ateşle</button>
+                <button class="modal-btn blue" id="war-scramble">Hava Üslerini Kalkışa Geçir (Jet Salvosu)</button>
+                <button class="modal-btn" id="war-close">Uçağa Dön</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="crash-modal">
+        <div class="modal-card" style="border-color:#ef4444;">
+            <h2 style="color:#ef4444;">Uçak Düştü!</h2>
+            <p id="crash-reason">Sert çarpışma tespit edildi.</p>
+            <div class="modal-btns">
+                <button class="modal-btn blue" id="btn-respawn">Havaalanında Yeniden Başla</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="cmd-overlay" id="military-modal">
+        <div class="cmd-panel">
+            <div class="cmd-header">
+                <h2>⚔️ Askeri Hava Üssü Komuta Ekranı (60 Birim Envanter)</h2>
+                <button class="mini-btn" id="cmd-exit">Çıkış</button>
+            </div>
+            <div class="cmd-tabs" id="cmd-tabs"></div>
+            <div class="cmd-filters">
+                <input class="cmd-search" id="cmd-search" type="text" placeholder="Birim ara (S-400, KAAN, Su-57, İskender...)">
+                <button class="mini-btn active" data-nation="ALL">Tümü</button>
+                <button class="mini-btn" data-nation="TR">Türkiye</button>
+                <button class="mini-btn" data-nation="RU">Rusya</button>
+                <button class="mini-btn" id="cmd-preset-def">Hava Savunma Kur</button>
+                <button class="mini-btn" id="cmd-preset-strike">Füze & SİHA Salvosu</button>
+                <button class="mini-btn" id="cmd-ceasefire">Ateşkes / Temizle</button>
+            </div>
+            <div class="cmd-body" id="cmd-body"></div>
+            <div class="cmd-footer">
+                <div class="cmd-summary" id="cmd-summary">Seçili ordu: 0 birim</div>
+                <div style="display:flex; gap:8px;">
+                    <button class="modal-btn amber" style="padding:8px 14px;" id="cmd-launch-selected">Seçilileri Fırlat / Gönder</button>
+                    <button class="modal-btn red" style="padding:8px 14px;" id="cmd-start-war">Savaşı Başlat</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+    <script>
+    (() => {
+        'use strict';
+        window.addEventListener('error', (ev) => {
+            try { showToast('Hata yakalandı: ' + (ev.message || 'Bilinmeyen')); } catch (_) {}
+        });
+
+        // --- GÜVENLİ SES SİSTEMİ (Web Audio API) ---
+        let audioCtx = null;
+        let soundEnabled = true;
+        function playTone(freq, dur, type = 'sine', vol = 0.06) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.value = vol;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + dur);
+            } catch (_) {}
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast-banner');
+            el.textContent = msg;
+            el.style.display = 'block';
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+        }
+
+        // --- UÇAK SEÇENEKLERİ (Güvenli DOM) ---
+        const PLANES = [
+            { id: 'presidential', name: 'Başkanlık Jeti', tag: 'Özel / Dengeli', color: 0xf1f5f9, accent: 0x0284c7, speed: 120, turn: 1.5, paxCap: 40, scale: 1.15, desc: 'Uzun menzil, radar tarama ve rahat kullanım.' },
+            { id: 'airliner', name: 'Büyük Yolcu Uçağı', tag: 'Sivil / Geniş', color: 0xe2e8f0, accent: 0x16a34a, speed: 105, turn: 1.05, paxCap: 180, scale: 1.45, desc: 'Yüksek yolcu kapasitesi, yumuşak süzülüş.' },
+            { id: 'cargo', name: 'Ağır Kargo Uçağı', tag: 'Lojistik / Dev', color: 0x94a3b8, accent: 0x475569, speed: 92, turn: 0.9, paxCap: 20, scale: 1.65, desc: 'Askeri ikmal ve ağır gövde stabilitesi.' },
+            { id: 'fighter', name: 'Avcı Savaş Uçağı', tag: 'Askeri / Hızlı', color: 0x475569, accent: 0xef4444, speed: 165, turn: 2.1, paxCap: 2, scale: 0.95, desc: 'Yüksek sürat, çevik manevra ve önleme.' }
+        ];
+        let selectedPlane = PLANES[0];
+
+        const planeGrid = document.getElementById('plane-grid');
+        PLANES.forEach((p, idx) => {
+            const card = document.createElement('div');
+            card.className = 'plane-card' + (idx === 0 ? ' selected' : '');
+            const tag = document.createElement('span');
+            tag.className = 'tag';
+            tag.textContent = p.tag;
+            const h3 = document.createElement('h3');
+            h3.textContent = p.name;
+            const desc = document.createElement('p');
+            desc.textContent = p.desc;
+            card.append(tag, h3, desc);
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.plane-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedPlane = p;
+                playTone(520, 0.07, 'triangle', 0.04);
+            });
+            planeGrid.appendChild(card);
+        });
+
+        function toggleFullscreen() {
+            const el = document.documentElement;
+            if (!document.fullscreenElement) {
+                el.requestFullscreen && el.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen && document.exitFullscreen().catch(() => {});
+            }
+        }
+        document.getElementById('btn-menu-fs').addEventListener('click', toggleFullscreen);
+        document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
+
+        // --- THREE.JS SAHNE ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x7cc5f8);
+        scene.fog = new THREE.FogExp2(0x9bd3f8, 0.00038);
+
+        const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.8, 5200);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        const gameContainer = document.getElementById('game-container');
+        gameContainer.appendChild(renderer.domElement);
+
+        let contextLost = false;
+        renderer.domElement.addEventListener('webglcontextlost', (e) => {
+            e.preventDefault();
+            contextLost = true;
+            showToast('Grafik bağlamı kesildi, kurtarılıyor...');
+        });
+        renderer.domElement.addEventListener('webglcontextrestored', () => {
+            contextLost = false;
+            showToast('Grafik bağlamı geri yüklendi.');
+        });
+
+        const hemi = new THREE.HemisphereLight(0xeef6ff, 0x3b4d36, 0.9);
+        scene.add(hemi);
+        const sun = new THREE.DirectionalLight(0xfff5dc, 1.05);
+        sun.position.set(800, 1200, 600);
+        scene.add(sun);
+
+        // --- DÜNYA VERİLERİ ---
+        const WORLD_HALF = 2600;
+        const colliders = [];
+        const aiPlanes = [];
+        const missiles = [];
+        const explosions = [];
+        const cars = [];
+        const people = [];
+        const pets = [];
+        const birds = [];
+        const ships = [];
+        const defenseSites = [];
+
+        const airports = [
+            { name: 'Başkent Uluslararası Havalimanı', label: 'Başkent Havalimanı', x: 0, z: 300, len: 760, w: 78, type: 'civil', side: 'ally' },
+            { name: 'Kuzey Sivil Havaalanı', label: 'Kuzey Havaalanı', x: -780, z: -560, len: 640, w: 68, type: 'civil', side: 'ally' },
+            { name: 'Doğu Sahil Havaalanı', label: 'Doğu Sahil Havaalanı', x: 880, z: 140, len: 620, w: 68, type: 'civil', side: 'ally' },
+            { name: 'Askeri Havaalanı', label: 'Askeri Havaalanı', x: -620, z: 560, len: 780, w: 82, type: 'military', side: 'ally' },
+            { name: 'Rakip Ülke Hava Üssü', label: 'Rakip Hava Üssü', x: 240, z: -1520, len: 820, w: 86, type: 'military', side: 'enemy' }
+        ];
+
+        const grass = new THREE.Mesh(
+            new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2),
+            new THREE.MeshStandardMaterial({ color: 0x3f6e3f, roughness: 0.95 })
+        );
+        grass.rotation.x = -Math.PI / 2;
+        scene.add(grass);
+
+        const sea = new THREE.Mesh(
+            new THREE.PlaneGeometry(1700, WORLD_HALF * 2),
+            new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.45 })
+        );
+        sea.rotation.x = -Math.PI / 2;
+        sea.position.set(1750, 0.4, 0);
+        scene.add(sea);
+
+        const borderZ = -850;
+        const borderLine = new THREE.Mesh(
+            new THREE.BoxGeometry(WORLD_HALF * 1.4, 2.5, 10),
+            new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        borderLine.position.set(-400, 1.5, borderZ);
+        scene.add(borderLine);
+
+        function makeWindowTex(bg, lit, dark) {
+            const c = document.createElement('canvas');
+            c.width = 64; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, 64, 128);
+            for (let y = 6; y < 122; y += 14) {
+                for (let x = 6; x < 58; x += 14) {
+                    ctx.fillStyle = Math.random() > 0.35 ? lit : dark;
+                    ctx.fillRect(x, y, 8, 8);
+                }
+            }
+            return new THREE.CanvasTexture(c);
+        }
+        const allyWinTex = makeWindowTex('#475569', '#bae6fd', '#1e293b');
+        const enemyWinTex = makeWindowTex('#3f3f46', '#fecaca', '#18181b');
+
+        function makeLabelSprite(text, bgColor, borderColor) {
+            const c = document.createElement('canvas');
+            c.width = 512; c.height = 128;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(12, 18, 488, 92);
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 6;
+            ctx.strokeRect(12, 18, 488, 92);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 38px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 65);
+            const tex = new THREE.CanvasTexture(c);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+            const sp = new THREE.Sprite(mat);
+            sp.scale.set(220, 55, 1);
+            return sp;
+        }
+
+        airports.forEach(ap => {
+            const apron = new THREE.Mesh(
+                new THREE.PlaneGeometry(ap.w + 170, ap.len + 90),
+                new THREE.MeshStandardMaterial({ color: ap.side === 'enemy' ? 0x3b2f2f : 0x334155, roughness: 0.95 })
+            );
+            apron.rotation.x = -Math.PI / 2;
+            apron.position.set(ap.x, 0.38, ap.z);
+            scene.add(apron);
+
+            const rw = new THREE.Mesh(
+                new THREE.PlaneGeometry(ap.w, ap.len),
+                new THREE.MeshStandardMaterial({ color: ap.type === 'military' ? 0x1f2428 : 0x1e293b, roughness: 0.88 })
+            );
+            rw.rotation.x = -Math.PI / 2;
+            rw.position.set(ap.x, 0.55, ap.z);
+            scene.add(rw);
+
+            // Kenar şeritleri ve orta çizgiler
+            const edgeMat = new THREE.MeshBasicMaterial({ color: ap.side === 'enemy' ? 0xf87171 : 0xfacc15 });
+            [-ap.w / 2 + 2.5, ap.w / 2 - 2.5].forEach(ex => {
+                const edge = new THREE.Mesh(new THREE.PlaneGeometry(3, ap.len - 16), edgeMat);
+                edge.rotation.x = -Math.PI / 2;
+                edge.position.set(ap.x + ex, 0.62, ap.z);
+                scene.add(edge);
+            });
+            for (let d = -ap.len / 2 + 30; d < ap.len / 2 - 24; d += 44) {
+                const st = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 20), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+                st.rotation.x = -Math.PI / 2;
+                st.position.set(ap.x, 0.65, ap.z + d);
+                scene.add(st);
+            }
+
+            // Terminal / Hangarlar
+            const termColor = ap.side === 'enemy' ? 0x7f1d1d : (ap.type === 'military' ? 0x3f4e3c : 0xe2e8f0);
+            const term = new THREE.Mesh(new THREE.BoxGeometry(58, 22, 110), new THREE.MeshStandardMaterial({ color: termColor, metalness: 0.25, roughness: 0.6 }));
+            term.position.set(ap.x - ap.w / 2 - 58, 11, ap.z);
+            scene.add(term);
+
+            const tower = new THREE.Mesh(new THREE.BoxGeometry(14, 48, 14), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+            tower.position.set(ap.x - ap.w / 2 - 58, 24, ap.z - 80);
+            scene.add(tower);
+            const top = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 24), new THREE.MeshStandardMaterial({ color: ap.side === 'enemy' ? 0xdc2626 : 0x0284c7 }));
+            top.position.set(ap.x - ap.w / 2 - 58, 52, ap.z - 80);
+            scene.add(top);
+
+            if (ap.type === 'military') {
+                for (let k = 0; k < 3; k++) {
+                    const hangar = new THREE.Mesh(
+                        new THREE.BoxGeometry(66, 18, 36),
+                        new THREE.MeshStandardMaterial({ color: ap.side === 'enemy' ? 0x5c2626 : 0x4b5c42, roughness: 0.75 })
+                    );
+                    hangar.position.set(ap.x + ap.w / 2 + 52, 9, ap.z - 120 + k * 115);
+                    scene.add(hangar);
+                }
+            }
+
+            // Havaalanı üstü yazı levhası
+            const labelBg = ap.side === 'enemy' ? 'rgba(127,29,29,0.92)' : (ap.type === 'military' ? 'rgba(20,83,45,0.92)' : 'rgba(15,23,42,0.88)');
+            const labelBorder = ap.side === 'enemy' ? '#f87171' : (ap.type === 'military' ? '#4ade80' : '#38bdf8');
+            const sprite = makeLabelSprite(ap.label, labelBg, labelBorder);
+            sprite.position.set(ap.x, 96, ap.z);
+            scene.add(sprite);
+        });
+
+        function buildS400Vehicle(side) {
+            const g = new THREE.Group();
+            const camo = new THREE.MeshStandardMaterial({ color: side === 'enemy' ? 0x5c3a32 : 0x3f4d3b, roughness: 0.75, metalness: 0.25 });
+            const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 });
+            const accentMat = new THREE.MeshStandardMaterial({ color: side === 'enemy' ? 0xdc2626 : 0x0284c7, roughness: 0.4 });
+
+            // 8x8 ağır kamyon şasisi
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.8, 22), camo);
+            chassis.position.set(0, 3.2, 0);
+            g.add(chassis);
+
+            // Kabin
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.2, 5.2), camo);
+            cab.position.set(0, 5.2, -7.8);
+            g.add(cab);
+
+            // Tekerlekler
+            for (const wz of [-7.5, -3.2, 3.2, 7.5]) {
+                for (const wx of [-3.9, 3.9]) {
+                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 1.4, 10), darkMetal);
+                    wheel.rotation.z = Math.PI / 2;
+                    wheel.position.set(wx, 1.7, wz);
+                    g.add(wheel);
+                }
+            }
+
+            // 4 adet S-400 fırlatma tüpü (kalkışa hazır eğimli paket)
+            const launcherGroup = new THREE.Group();
+            launcherGroup.position.set(0, 6.2, 2.4);
+            launcherGroup.rotation.x = -0.78;
+            for (let i = 0; i < 4; i++) {
+                const lx = (i - 1.5) * 1.65;
+                const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 13.5, 10), darkMetal);
+                tube.position.set(lx, 5.5, 0);
+                launcherGroup.add(tube);
+                const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.7, 10), accentMat);
+                cap.position.set(lx, 12.2, 0);
+                launcherGroup.add(cap);
+            }
+            g.add(launcherGroup);
+
+            // Angajman radar paneli
+            const radarMast = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.5, 1.4), darkMetal);
+            radarMast.position.set(0, 7.5, -3.5);
+            g.add(radarMast);
+            const radarDish = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.4, 1.1), accentMat);
+            radarDish.position.set(0, 11.2, -3.5);
+            radarDish.rotation.x = -0.25;
+            g.add(radarDish);
+
+            return g;
+        }
+
+
+        function buildUnit3DMesh(unit, isEnemy = false) {
+            const g = new THREE.Group();
+            const nationColor = unit.nation === 'TR' ? (isEnemy ? 0x7f1d1d : 0x1e3a8a) : (isEnemy ? 0x5c2626 : 0x3f4d3b);
+            const accentColor = unit.nation === 'TR' ? 0xdc2626 : 0xeab308;
+            const hullMat = new THREE.MeshStandardMaterial({ color: nationColor, roughness: 0.65, metalness: 0.35 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.65 });
+            const accMat = new THREE.MeshStandardMaterial({ color: isEnemy ? 0xef4444 : accentColor, roughness: 0.4, metalness: 0.3 });
+
+            const n = unit.name.toLowerCase();
+
+            if (unit.roleType === 'sam') {
+                // Ağır 8x8/10x10 şasi
+                const len = (n.includes('500') || n.includes('s-400') || n.includes('siper')) ? 24 : 16;
+                const chassis = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.8, len), hullMat);
+                chassis.position.set(0, 3.2, 0);
+                g.add(chassis);
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(6.6, 4.0, 4.8), hullMat);
+                cab.position.set(0, 5.0, -len * 0.38);
+                g.add(cab);
+                for (let z = -len * 0.35; z <= len * 0.35; z += len * 0.23) {
+                    for (const x of [-3.9, 3.9]) {
+                        const w = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 1.3, 8), darkMat);
+                        w.rotation.z = Math.PI / 2; w.position.set(x, 1.6, z); g.add(w);
+                    }
+                }
+                const launcher = new THREE.Group();
+                launcher.position.set(0, 5.8, 1.5);
+                if (n.includes('korkut') || n.includes('gökdeniz') || n.includes('pantsir')) {
+                    // Çift namlulu top + radar
+                    launcher.rotation.x = -0.35;
+                    [-1.6, 1.6].forEach(bx => {
+                        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 9.5, 8), darkMat);
+                        barrel.rotation.x = Math.PI / 2; barrel.position.set(bx, 1.4, 3.5); launcher.add(barrel);
+                    });
+                    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), accMat);
+                    dome.position.set(0, 3.6, -1.5); launcher.add(dome);
+                } else {
+                    // Dikey/eğimli füze kovanları
+                    launcher.rotation.x = -0.78;
+                    const tubes = n.includes('500') ? 2 : 4;
+                    for (let i = 0; i < tubes; i++) {
+                        const tx = (i - (tubes - 1) / 2) * 1.65;
+                        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 13.0, 8), darkMat);
+                        t.position.set(tx, 5.2, 0); launcher.add(t);
+                    }
+                }
+                g.add(launcher);
+                const radar = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.8, 1.0), accMat);
+                radar.position.set(0, 10.2, -2.5); radar.rotation.x = -0.22; g.add(radar);
+                return g;
+            }
+
+            if (unit.roleType === 'air' || unit.roleType === 'uav') {
+                const isHeli = n.includes('atak') || n.includes('mi-28');
+                const isUAV = unit.roleType === 'uav';
+                const isStealth = n.includes('b-2') || n.includes('okhotnik') || n.includes('anka-3');
+
+                if (isStealth && n.includes('b-2')) {
+                    // Uçan kanat B-2 silüeti
+                    const wing = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 9.5), darkMat);
+                    wing.scale.set(1, 1, 1); g.add(wing);
+                    const center = new THREE.Mesh(new THREE.ConeGeometry(5.5, 13, 4), darkMat);
+                    center.rotation.x = -Math.PI / 2; center.rotation.y = Math.PI / 4; g.add(center);
+                    return g;
+                }
+                if (isHeli) {
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 12), hullMat);
+                    g.add(body);
+                    const tail = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 10), hullMat);
+                    tail.position.set(0, 0.8, 9.5); g.add(tail);
+                    const rotor = new THREE.Mesh(new THREE.BoxGeometry(18, 0.22, 1.1), darkMat);
+                    rotor.position.set(0, 2.6, 0); g.add(rotor);
+                    const stub = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 2.2), accMat);
+                    stub.position.set(0, -0.4, -1.0); g.add(stub);
+                    return g;
+                }
+                const scale = isUAV ? 0.72 : 1.08;
+                const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.05, 12.5, 10), hullMat);
+                fuse.rotation.x = Math.PI / 2; g.add(fuse);
+                const nose = new THREE.Mesh(new THREE.ConeGeometry(1.12, 3.6, 10), accMat);
+                nose.rotation.x = -Math.PI / 2; nose.position.set(0, 0, -7.8); g.add(nose);
+                const span = isUAV ? 19.5 : 15.5;
+                const wing = new THREE.Mesh(new THREE.BoxGeometry(span, 0.32, isUAV ? 2.4 : 3.8), hullMat);
+                wing.position.set(0, -0.1, -0.4); g.add(wing);
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.28, 2.0), hullMat);
+                tail.position.set(0, 0.3, 5.2); g.add(tail);
+                const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.2, 2.4), accMat);
+                fin.position.set(0, 1.8, 5.0); g.add(fin);
+                g.scale.setScalar(scale);
+                return g;
+            }
+
+            if (unit.roleType === 'armor') {
+                // Tank / Zırhlı muharebe aracı
+                const isWheeled = n.includes('pars') || n.includes('akrep');
+                const hull = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.6, 13.5), hullMat);
+                hull.position.set(0, 2.6, 0); g.add(hull);
+                if (!isWheeled) {
+                    [-3.5, 3.5].forEach(tx => {
+                        const track = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 14.0), darkMat);
+                        track.position.set(tx, 1.4, 0); g.add(track);
+                    });
+                } else {
+                    for (const wz of [-4.5, -1.5, 1.5, 4.5]) {
+                        for (const wx of [-3.6, 3.6]) {
+                            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 1.1, 8), darkMat);
+                            wheel.rotation.z = Math.PI / 2; wheel.position.set(wx, 1.4, wz); g.add(wheel);
+                        }
+                    }
+                }
+                const turret = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.9, 5.8), accMat);
+                turret.position.set(0, 4.7, -0.5); g.add(turret);
+                const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 9.5, 8), darkMat);
+                barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 4.8, -7.2); g.add(barrel);
+                return g;
+            }
+
+            if (unit.roleType === 'missile') {
+                const isICBM = n.includes('sarmat');
+                const len = isICBM ? 22 : 14;
+                const rad = isICBM ? 1.2 : 0.75;
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.1, len, 10), hullMat);
+                body.position.set(0, len * 0.5, 0); g.add(body);
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(rad * 1.15, 4.0, 10), accMat);
+                cone.position.set(0, len + 1.8, 0); g.add(cone);
+                return g;
+            }
+
+            // Ordular / Birlikler (ÇNRA, EW, Obüs veya Konvoy)
+            const isEW = n.includes('krasukha') || n.includes('koral');
+            const truck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.0, 15.0), hullMat);
+            truck.position.set(0, 2.8, 0); g.add(truck);
+            if (isEW) {
+                const dish = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 0.9, 12), accMat);
+                dish.rotation.x = Math.PI / 3; dish.position.set(0, 6.4, 1.2); g.add(dish);
+            } else {
+                const pod = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.2, 7.5), darkMat);
+                pod.position.set(0, 5.6, 2.2); pod.rotation.x = -0.55; g.add(pod);
+            }
+            return g;
+        }
+
+        function addMountain(x, z, r, h, hasSam, side) {
+            const m = new THREE.Mesh(
+                new THREE.ConeGeometry(r, h, 8),
+                new THREE.MeshStandardMaterial({ color: side === 'enemy' ? 0x57534e : 0x4b5563, roughness: 0.95 })
+            );
+            m.position.set(x, h / 2, z);
+            scene.add(m);
+            if (hasSam) {
+                const pad = new THREE.Mesh(new THREE.CylinderGeometry(24, 28, 5, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+                pad.position.set(x, h - 18, z);
+                scene.add(pad);
+
+                const s400a = buildS400Vehicle(side);
+                s400a.position.set(x - 10, h - 15, z);
+                s400a.rotation.y = side === 'enemy' ? Math.PI : 0;
+                scene.add(s400a);
+
+                const s400b = buildS400Vehicle(side);
+                s400b.position.set(x + 12, h - 15, z + 6);
+                s400b.rotation.y = side === 'enemy' ? Math.PI + 0.3 : -0.3;
+                scene.add(s400b);
+
+                defenseSites.push({ x, y: h - 6, z, side });
+            }
+        }
+        addMountain(-980, -250, 180, 210, true, 'ally');
+        addMountain(-1150, 250, 200, 230, true, 'ally');
+        addMountain(380, -350, 170, 190, true, 'ally');
+        addMountain(-450, -1350, 210, 240, true, 'enemy');
+        addMountain(750, -1320, 195, 225, true, 'enemy');
+        addMountain(-50, -1850, 230, 260, true, 'enemy');
+
+        function buildCity(centerX, centerZ, count, tex) {
+            for (let i = 0; i < count; i++) {
+                const bx = centerX + (Math.random() - 0.5) * 480;
+                const bz = centerZ + (Math.random() - 0.5) * 440;
+                if (Math.abs(bx) < 90 && bz > -50 && bz < 650) continue;
+                const w = 18 + Math.random() * 20;
+                const d = 18 + Math.random() * 20;
+                const h = 24 + Math.random() * 95;
+                const bGroup = new THREE.Group();
+                const base = new THREE.Mesh(
+                    new THREE.BoxGeometry(w * 1.08, Math.min(14, h * 0.18), d * 1.08),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.2 })
+                );
+                base.position.y = Math.min(7, h * 0.09);
+                bGroup.add(base);
+                const b = new THREE.Mesh(
+                    new THREE.BoxGeometry(w, h, d),
+                    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.35 })
+                );
+                b.position.y = h / 2;
+                bGroup.add(b);
+                if (h > 75) {
+                    const spire = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.45, 1.3, 22, 6),
+                        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.25 })
+                    );
+                    spire.position.y = h + 11;
+                    bGroup.add(spire);
+                }
+                bGroup.position.set(bx, 0, bz);
+                scene.add(bGroup);
+                colliders.push({ x: bx, z: bz, w, d, h: h + (h > 75 ? 18 : 0) });
+            }
+        }
+        buildCity(340, 320, 38, allyWinTex);
+        buildCity(-220, -1450, 34, enemyWinTex);
+
+        function addLandmark(x, z, w, h, d, color) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+            mesh.position.set(x, h / 2, z);
+            scene.add(mesh);
+            colliders.push({ x, z, w, d, h });
+        }
+        addLandmark(180, 120, 36, 22, 26, 0xf8fafc);
+        addLandmark(180, 120, 14, 24, 4, 0xef4444);
+        addLandmark(180, 120, 4, 24, 14, 0xef4444);
+        addLandmark(240, 120, 30, 14, 24, 0xdc2626);
+        addLandmark(180, 210, 44, 14, 22, 0xfde047);
+
+        const park = new THREE.Mesh(new THREE.PlaneGeometry(140, 120), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+        park.rotation.x = -Math.PI / 2; park.position.set(220, 0.35, 360); scene.add(park);
+        const zoo = new THREE.Mesh(new THREE.PlaneGeometry(120, 100), new THREE.MeshStandardMaterial({ color: 0xa16207 }));
+        zoo.rotation.x = -Math.PI / 2; zoo.position.set(220, 0.38, 520); scene.add(zoo);
+
+        for (let i = 0; i < 120; i++) {
+            const tx = (Math.random() - 0.5) * 1800 - 200;
+            const tz = (Math.random() - 0.5) * 2000;
+            if (Math.abs(tx) < 75 && tz > 0 && tz < 600) continue;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 8, 5), new THREE.MeshStandardMaterial({ color: 0x713f12 }));
+            trunk.position.set(tx, 4, tz); scene.add(trunk);
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(6, 16, 6), new THREE.MeshStandardMaterial({ color: 0x166534 }));
+            crown.position.set(tx, 14, tz); scene.add(crown);
+        }
+
+        const road = new THREE.Mesh(new THREE.PlaneGeometry(24, 900), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        road.rotation.x = -Math.PI / 2; road.position.set(130, 0.4, 260); scene.add(road);
+
+        for (let k = -8; k <= 8; k += 4) {
+            const cw = new THREE.Mesh(new THREE.PlaneGeometry(2, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            cw.rotation.x = -Math.PI / 2; cw.position.set(130 + k, 0.48, 220); scene.add(cw);
+        }
+        const lightPole = new THREE.Mesh(new THREE.BoxGeometry(1.5, 10, 1.5), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        lightPole.position.set(145, 5, 220); scene.add(lightPole);
+
+        for (let i = 0; i < 12; i++) {
+            const car = new THREE.Mesh(new THREE.BoxGeometry(4, 2.2, 8), new THREE.MeshStandardMaterial({ color: [0xef4444, 0x3b82f6, 0xfacc15, 0xf8fafc][i % 4] }));
+            car.position.set(125 + (i % 2) * 10, 1.2, -100 + i * 65);
+            scene.add(car);
+            cars.push({ mesh: car, dir: i % 2 === 0 ? 1 : -1, speed: 14 + Math.random() * 8 });
+        }
+        for (let i = 0; i < 20; i++) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.8, 1.1), new THREE.MeshStandardMaterial({ color: i < 15 ? 0xfdba74 : 0x78350f }));
+            p.position.set(150 + Math.random() * 50, 1.4, 100 + Math.random() * 320);
+            scene.add(p);
+            people.push({ mesh: p, vx: (Math.random() - 0.5) * 4, vz: (Math.random() - 0.5) * 4 });
+        }
+        // Kediler ve köpekler (park & hayvanat bahçesi çevresi)
+        for (let i = 0; i < 12; i++) {
+            const isDog = i % 2 === 0;
+            const pet = new THREE.Mesh(
+                new THREE.BoxGeometry(isDog ? 1.4 : 0.9, isDog ? 1.2 : 0.8, isDog ? 2.2 : 1.5),
+                new THREE.MeshStandardMaterial({ color: isDog ? 0xb45309 : 0xe2e8f0 })
+            );
+            pet.position.set(185 + Math.random() * 70, 0.7, 330 + Math.random() * 220);
+            scene.add(pet);
+            pets.push({ mesh: pet, vx: (Math.random() - 0.5) * 5, vz: (Math.random() - 0.5) * 5 });
+        }
+
+        for (let i = 0; i < 18; i++) {
+            const b = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.4, 1.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+            b.position.set((Math.random() - 0.5) * 900, 90 + Math.random() * 70, (Math.random() - 0.5) * 900);
+            scene.add(b);
+            birds.push({ mesh: b, ang: Math.random() * Math.PI * 2, r: 80 + Math.random() * 140, cx: b.position.x, cz: b.position.z });
+        }
+
+        const dockMil = new THREE.Mesh(new THREE.BoxGeometry(90, 3, 240), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        dockMil.position.set(950, 1.5, -260); scene.add(dockMil);
+        const dockCiv = new THREE.Mesh(new THREE.BoxGeometry(90, 3, 240), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+        dockCiv.position.set(950, 1.5, 420); scene.add(dockCiv);
+
+        for (let i = 0; i < 4; i++) {
+            const isWarship = i < 2;
+            const ship = new THREE.Mesh(
+                new THREE.BoxGeometry(isWarship ? 22 : 28, isWarship ? 10 : 14, isWarship ? 90 : 110),
+                new THREE.MeshStandardMaterial({ color: isWarship ? 0x475569 : 0xc2410c })
+            );
+            ship.position.set(1120 + i * 110, 5, isWarship ? -260 : 420);
+            scene.add(ship);
+            ships.push({ mesh: ship, speed: isWarship ? 12 : 7, dir: i % 2 === 0 ? 1 : -1 });
+        }
+
+        function buildPlaneMesh(color, accent, scale = 1) {
+            const g = new THREE.Group();
+            const bm = new THREE.MeshStandardMaterial({ color, metalness: 0.55, roughness: 0.28 });
+            const am = new THREE.MeshStandardMaterial({ color: accent, metalness: 0.45, roughness: 0.35 });
+            const glass = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.1 });
+            const engineMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+
+            // Ana silindirik gövde
+            const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.15, 11.5, 12), bm);
+            fuse.rotation.x = Math.PI / 2;
+            g.add(fuse);
+
+            // Burun konisi
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(1.22, 3.6, 12), am);
+            nose.rotation.x = -Math.PI / 2;
+            nose.position.set(0, 0, -7.5);
+            g.add(nose);
+
+            // Kokpit camı
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.95, 2.8), glass);
+            canopy.position.set(0, 1.05, -3.4);
+            g.add(canopy);
+
+            // Ana kanatlar ve winglet uçları
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.36, 3.2), bm);
+            wing.position.set(0, -0.15, -0.6);
+            g.add(wing);
+            [-8.75, 8.75].forEach(wx => {
+                const tip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.5, 1.5), am);
+                tip.position.set(wx, 0.55, -0.6);
+                g.add(tip);
+            });
+
+            // Kanat altı motor kaportaları
+            [-3.8, 3.8].forEach(ex => {
+                const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.68, 3.6, 10), engineMat);
+                pod.rotation.x = Math.PI / 2;
+                pod.position.set(ex, -1.0, -0.2);
+                g.add(pod);
+            });
+
+            // Yatay ve dikey kuyruk
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.3, 2.0), bm);
+            tail.position.set(0, 0.35, 4.9);
+            g.add(tail);
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.4, 2.6), am);
+            fin.position.set(0, 1.9, 4.8);
+            g.add(fin);
+
+            g.scale.setScalar(scale);
+            return g;
+        }
+
+        let playerPlane = buildPlaneMesh(selectedPlane.color, selectedPlane.accent, selectedPlane.scale);
+        playerPlane.position.set(0, 2.2, 480);
+        scene.add(playerPlane);
+
+        for (let i = 0; i < 10; i++) {
+            const isEnemy = i >= 7;
+            const mesh = buildPlaneMesh(isEnemy ? 0x3f3f46 : 0xe2e8f0, isEnemy ? 0xef4444 : (i % 2 === 0 ? 0x0284c7 : 0x16a34a), 1.0 + (i % 3) * 0.25);
+            mesh.position.set((Math.random() - 0.5) * 1400, 120 + i * 18, isEnemy ? -1300 : (Math.random() - 0.5) * 800);
+            scene.add(mesh);
+            aiPlanes.push({
+                mesh, side: isEnemy ? 'enemy' : 'ally', speed: isEnemy ? 95 : 65,
+                angle: Math.random() * Math.PI * 2, alt: mesh.position.y,
+                r: 260 + Math.random() * 240, cx: isEnemy ? 0 : (Math.random() - 0.5) * 600, cz: isEnemy ? -1350 : 100
+            });
+        }
+
+        function spawnExplosion(pos, color = 0xf97316) {
+            const mesh = new THREE.Mesh(
+                new THREE.SphereGeometry(4, 8, 8),
+                new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 })
+            );
+            mesh.position.copy(pos);
+            scene.add(mesh);
+            explosions.push({ mesh, age: 0, maxAge: 0.55 });
+            playTone(110, 0.22, 'sawtooth', 0.08);
+        }
+
+        function disposeMesh(mesh) {
+            if (!mesh) return;
+            mesh.traverse(obj => {
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(mt => mt.dispose());
+                    else obj.material.dispose();
+                }
+            });
+        }
+
+        function spawnMissile(from, targetPos, side) {
+            if (missiles.length >= 28) {
+                const oldest = missiles.shift();
+                scene.remove(oldest.mesh);
+                disposeMesh(oldest.mesh);
+            }
+            const m = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: side === 'enemy' ? 0xdc2626 : 0xf1f5f9, metalness: 0.6, roughness: 0.3 });
+            const tipMat = new THREE.MeshStandardMaterial({ color: side === 'enemy' ? 0xfbbf24 : 0x0284c7, metalness: 0.5, roughness: 0.3 });
+            const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 8.5, 8), bodyMat);
+            m.add(body);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 8), tipMat);
+            cone.position.y = 5.3;
+            m.add(cone);
+            const fins = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 0.35), tipMat);
+            fins.position.y = -3.4;
+            m.add(fins);
+            const flame = new THREE.Mesh(new THREE.ConeGeometry(0.68, 3.2, 8), flameMat);
+            flame.rotation.x = Math.PI;
+            flame.position.y = -5.8;
+            m.add(flame);
+
+            m.position.set(from.x, from.y + 4, from.z);
+            const dir = new THREE.Vector3().subVectors(targetPos, m.position).normalize();
+            if (dir.lengthSq() < 0.001) dir.set(0, 0, -1);
+            m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            scene.add(m);
+            missiles.push({ mesh: m, dir, side, life: 9.0, speed: 165 });
+        }
+
+        window.addEventListener('touchstart', () => {
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }, { passive: true, once: false });
+
+
+        // --- v10: BÜYÜK HARİTA, DAĞLAR, RAKİP DEVLET UÇAĞI & 60 BİRİM ENVANTER ---
+        const CATEGORIES = [
+            { id: 'sam', name: 'Hava Savunma (10)' },
+            { id: 'air', name: 'Uçak & Helikopter (12)' },
+            { id: 'armor', name: 'Tank & Zırhlı (10)' },
+            { id: 'missile', name: 'Füzeler (10)' },
+            { id: 'uav', name: 'İHA & SİHA (10)' },
+            { id: 'army', name: 'Ordular (10)' }
+        ];
+
+        const INVENTORY_60 = [
+            // 1. Hava Savunma Sistemleri (6 RU + 4 TR)
+            { id: 's400', cat: 'sam', nation: 'RU', name: 'S-400 Triumf', role: 'Uzun menzil, yüksek irtifa savunma', range: 95, dmg: 90, roleType: 'sam' },
+            { id: 's350', cat: 'sam', nation: 'RU', name: 'S-350 Vityaz', role: 'Orta menzil, çoklu hedef önleme', range: 78, dmg: 76, roleType: 'sam' },
+            { id: 'torm2', cat: 'sam', nation: 'RU', name: 'Tor-M2', role: 'Kısa-orta menzil, İHA ve alçak irtifa', range: 65, dmg: 68, roleType: 'sam' },
+            { id: 'pantsir', cat: 'sam', nation: 'RU', name: 'Pantsir-S1', role: 'Top-füze hibrit nokta savunma', range: 55, dmg: 62, roleType: 'sam' },
+            { id: 'bukm3', cat: 'sam', nation: 'RU', name: 'Buk-M3', role: 'Orta menzil mobil hava savunma', range: 74, dmg: 75, roleType: 'sam' },
+            { id: 's500', cat: 'sam', nation: 'RU', name: 'S-500 Prometheus', role: 'Çok yüksek irtifa / balistik savunma', range: 100, dmg: 98, roleType: 'sam' },
+            { id: 'siper', cat: 'sam', nation: 'TR', name: 'SİPER', role: 'Uzun menzilli katmanlı hava savunma', range: 94, dmg: 92, roleType: 'sam' },
+            { id: 'hisaro', cat: 'sam', nation: 'TR', name: 'HİSAR-O+', role: 'Orta irtifa hava savunma', range: 76, dmg: 74, roleType: 'sam' },
+            { id: 'gurze', cat: 'sam', nation: 'TR', name: 'GÜRZ', role: 'Yeni nesil mobil hibrit hava savunma', range: 66, dmg: 69, roleType: 'sam' },
+            { id: 'korkut', cat: 'sam', nation: 'TR', name: 'KORKUT / GÖKDENİZ', role: '35 mm yakın savunma sistemi', range: 50, dmg: 58, roleType: 'sam' },
+
+            // 2. Hava Platformları (6 RU + 4 TR + 2 B-2)
+            { id: 'su57', cat: 'air', nation: 'RU', name: 'Su-57', role: '5. nesil çok rollü hayalet uçak', range: 90, dmg: 88, roleType: 'air' },
+            { id: 'su35', cat: 'air', nation: 'RU', name: 'Su-35', role: '4++ nesil hava üstünlüğü', range: 82, dmg: 80, roleType: 'air' },
+            { id: 'su34', cat: 'air', nation: 'RU', name: 'Su-34', role: 'Zırhlı kokpitli avcı-bombardıman', range: 80, dmg: 84, roleType: 'air' },
+            { id: 'mig31', cat: 'air', nation: 'RU', name: 'MiG-31BM', role: 'Yüksek hızlı önleyici', range: 88, dmg: 82, roleType: 'air' },
+            { id: 'su25', cat: 'air', nation: 'RU', name: 'Su-25SM3', role: 'Yakın hava desteği / zırh avcısı', range: 65, dmg: 76, roleType: 'air' },
+            { id: 'mi28', cat: 'air', nation: 'RU', name: 'Mi-28NM', role: 'Ağır taarruz helikopteri', range: 60, dmg: 74, roleType: 'air' },
+            { id: 'kaan', cat: 'air', nation: 'TR', name: 'KAAN', role: '5. nesil milli muharip uçak', range: 92, dmg: 90, roleType: 'air' },
+            { id: 'hurjet', cat: 'air', nation: 'TR', name: 'HÜRJET', role: 'Süpersonik jet eğitim ve hafif taarruz', range: 68, dmg: 64, roleType: 'air' },
+            { id: 'atak2', cat: 'air', nation: 'TR', name: 'T-929 ATAK-II', role: 'Ağır sınıf taarruz helikopteri', range: 64, dmg: 78, roleType: 'air' },
+            { id: 'atak1', cat: 'air', nation: 'TR', name: 'T129 ATAK', role: 'Taktik keşif ve taarruz helikopteri', range: 58, dmg: 68, roleType: 'air' },
+            { id: 'b2_tr', cat: 'air', nation: 'TR', name: 'B-2 Spirit (Dost)', role: 'Stratejik hayalet bombardıman', range: 99, dmg: 97, roleType: 'air' },
+            { id: 'b2_ru', cat: 'air', nation: 'RU', name: 'B-2 Spirit (Müttefik)', role: 'Stratejik hayalet bombardıman', range: 99, dmg: 97, roleType: 'air' },
+
+            // 3. Tank & Zırhlı (6 RU + 4 TR)
+            { id: 't90m', cat: 'armor', nation: 'RU', name: 'T-90M Proryv', role: 'Modernize ana muharebe tankı', range: 62, dmg: 80, roleType: 'armor' },
+            { id: 't14', cat: 'armor', nation: 'RU', name: 'T-14 Armata', role: 'İnsansız kuleli yeni nesil tank', range: 70, dmg: 90, roleType: 'armor' },
+            { id: 't80bvm', cat: 'armor', nation: 'RU', name: 'T-80BVM', role: 'Gaz türbinli yüksek hareket tankı', range: 60, dmg: 76, roleType: 'armor' },
+            { id: 't72b3m', cat: 'armor', nation: 'RU', name: 'T-72B3M', role: 'Yaygın ana muharebe tankı', range: 55, dmg: 70, roleType: 'armor' },
+            { id: 'bmpt', cat: 'armor', nation: 'RU', name: 'BMP-T Terminator', role: 'Tank destek zırhlısı', range: 58, dmg: 78, roleType: 'armor' },
+            { id: 'bmd4m', cat: 'armor', nation: 'RU', name: 'BMD-4M', role: 'Hava indirme zırhlısı', range: 54, dmg: 65, roleType: 'armor' },
+            { id: 'altay', cat: 'armor', nation: 'TR', name: 'ALTAY', role: 'Milli ana muharebe tankı', range: 68, dmg: 86, roleType: 'armor' },
+            { id: 'leo2ng', cat: 'armor', nation: 'TR', name: 'Leopard 2NG', role: 'Ağır zırhlı modernize tank', range: 66, dmg: 84, roleType: 'armor' },
+            { id: 'pars', cat: 'armor', nation: 'TR', name: 'PARS ALPHA 8x8', role: 'Yeni nesil zırhlı muharebe aracı', range: 58, dmg: 70, roleType: 'armor' },
+            { id: 'akrep2', cat: 'armor', nation: 'TR', name: 'AKREP II', role: 'Zırhlı keşif ve silah platformu', range: 52, dmg: 62, roleType: 'armor' },
+
+            // 4. Füzeler (6 RU + 4 TR)
+            { id: 'iskender', cat: 'missile', nation: 'RU', name: 'İskender-M', role: 'Kısa menzilli taktik balistik füze', range: 92, dmg: 92, roleType: 'missile' },
+            { id: 'kinjal', cat: 'missile', nation: 'RU', name: 'Kinjal', role: 'Havadan atılan hipersonik füze', range: 97, dmg: 96, roleType: 'missile' },
+            { id: 'kalibr', cat: 'missile', nation: 'RU', name: 'Kalibr', role: 'Deniz/kara hedefli seyir füzesi', range: 88, dmg: 84, roleType: 'missile' },
+            { id: 'zirkon', cat: 'missile', nation: 'RU', name: 'Zirkon', role: 'Hipersonik seyir füzesi', range: 96, dmg: 95, roleType: 'missile' },
+            { id: 'sarmat', cat: 'missile', nation: 'RU', name: 'RS-28 Sarmat', role: 'Kıtalararası balistik füze', range: 100, dmg: 100, roleType: 'missile' },
+            { id: 'kh59', cat: 'missile', nation: 'RU', name: 'Kh-59MK2', role: 'Düşük görünürlüklü seyir füzesi', range: 82, dmg: 78, roleType: 'missile' },
+            { id: 'tayfun', cat: 'missile', nation: 'TR', name: 'TAYFUN', role: 'Balistik füze sistemi', range: 94, dmg: 93, roleType: 'missile' },
+            { id: 'som', cat: 'missile', nation: 'TR', name: 'SOM', role: 'Havadan atılan seyir füzesi', range: 85, dmg: 82, roleType: 'missile' },
+            { id: 'atmaca', cat: 'missile', nation: 'TR', name: 'ATMACA', role: 'Uzun menzilli gemisavar füzesi', range: 86, dmg: 84, roleType: 'missile' },
+            { id: 'omtas', cat: 'missile', nation: 'TR', name: 'OMTAS', role: 'Tanksavar güdümlü füze', range: 64, dmg: 74, roleType: 'missile' },
+
+            // 5. İHA & SİHA (6 RU + 4 TR)
+            { id: 'orion', cat: 'uav', nation: 'RU', name: 'Orion / İnohodets', role: 'Orta irtifa uzun dayanımlı SİHA', range: 74, dmg: 68, roleType: 'uav' },
+            { id: 'okhotnik', cat: 'uav', nation: 'RU', name: 'Okhotnik-B', role: 'Ağır hayalet SİHA', range: 88, dmg: 84, roleType: 'uav' },
+            { id: 'lancet', cat: 'uav', nation: 'RU', name: 'Lancet-3', role: 'Dolanan kamikaze İHA', range: 62, dmg: 72, roleType: 'uav' },
+            { id: 'geran', cat: 'uav', nation: 'RU', name: 'Geran', role: 'Uzun menzilli kamikaze İHA', range: 80, dmg: 76, roleType: 'uav' },
+            { id: 'forpost', cat: 'uav', nation: 'RU', name: 'Forpost-RU', role: 'Keşif ve taarruz İHA', range: 66, dmg: 62, roleType: 'uav' },
+            { id: 'korsar', cat: 'uav', nation: 'RU', name: 'Korsar', role: 'Taktik keşif İHA', range: 54, dmg: 45, roleType: 'uav' },
+            { id: 'kizilelma', cat: 'uav', nation: 'TR', name: 'Bayraktar KIZILELMA', role: 'İnsansız savaş uçağı', range: 90, dmg: 86, roleType: 'uav' },
+            { id: 'anka3', cat: 'uav', nation: 'TR', name: 'ANKA-3', role: 'Düşük görünürlüklü jet SİHA', range: 84, dmg: 80, roleType: 'uav' },
+            { id: 'akinci', cat: 'uav', nation: 'TR', name: 'Bayraktar AKINCI', role: 'Ağır taarruzi İHA', range: 82, dmg: 79, roleType: 'uav' },
+            { id: 'tb3', cat: 'uav', nation: 'TR', name: 'Bayraktar TB3', role: 'Kısa pist / deniz SİHA', range: 72, dmg: 66, roleType: 'uav' },
+
+            // 6. Ordular (6 RU + 4 TR)
+            { id: 'motorized', cat: 'army', nation: 'RU', name: 'Motorlu Tüfek Tugayı', role: 'Zırhlı destekli ana piyade', range: 60, dmg: 72, roleType: 'army' },
+            { id: 'spetsnaz', cat: 'army', nation: 'RU', name: 'Spetsnaz Birliği', role: 'Baskın ve sabotaj', range: 65, dmg: 78, roleType: 'army' },
+            { id: 'vdv', cat: 'army', nation: 'RU', name: 'VDV Hava İndirme', role: 'Cephe gerisi indirme', range: 70, dmg: 76, roleType: 'army' },
+            { id: 'guards', cat: 'army', nation: 'RU', name: 'Zırhlı Muhafız Tugayı', role: 'Ağır tank taarruzu', range: 72, dmg: 88, roleType: 'army' },
+            { id: 'tornado', cat: 'army', nation: 'RU', name: 'Tornado-S ÇNRA', role: 'Uzun menzilli alan bombardımanı', range: 92, dmg: 94, roleType: 'army' },
+            { id: 'krasukha', cat: 'army', nation: 'RU', name: 'Krasukha EW', role: 'Radar/uydu karıştırma', range: 85, dmg: 50, roleType: 'army' },
+            { id: 'commando', cat: 'army', nation: 'TR', name: 'Mekanize / Komando Tugayı', role: 'Esnek taarruz ve dağ birliği', range: 68, dmg: 78, roleType: 'army' },
+            { id: 'firtina', cat: 'army', nation: 'TR', name: 'T-155 FIRTINA', role: 'Hızlı ateş-kaç obüs desteği', range: 84, dmg: 88, roleType: 'army' },
+            { id: 'koral', cat: 'army', nation: 'TR', name: 'KORAL / KANGAL EW', role: 'Taktik radar ve İHA karıştırma', range: 82, dmg: 52, roleType: 'army' },
+            { id: 'engineer', cat: 'army', nation: 'TR', name: 'İstihkam ve İkmal', role: 'Tahkimat, geçiş ve ikmal hattı', range: 65, dmg: 55, roleType: 'army' }
+        ];
+
+        const armySelection = {}; // id -> adet
+        const armyAdded = {};     // id -> orduya eklenmiş mi
+        const deployedUnits = [];
+        const damagedBuildings = [];
+        const deployedMeshes = [];
+        let activeTab = 'sam';
+        let activeNation = 'ALL';
+        let searchQuery = '';
+
+        // Ek dağlar & S-400/SAVUNMA konuşlandırması (hem dost hem rakip)
+        [
+            [-1450, -420, 210, 240, true, 'ally'],
+            [620, -680, 195, 220, true, 'ally'],
+            [-1250, -1480, 220, 250, true, 'enemy'],
+            [920, -1620, 210, 240, true, 'enemy'],
+            [-420, -2050, 235, 270, true, 'enemy']
+        ].forEach(([x, z, r, h, sam, side]) => addMountain(x, z, r, h, sam, side));
+
+        // Rakip devlet uçağı (her dakika devriye / komuta)
+        const enemyStatePlane = buildPlaneMesh(0x1f2937, 0xdc2626, 1.55);
+        enemyStatePlane.position.set(240, 220, -1420);
+        scene.add(enemyStatePlane);
+        let enemyStateTimer = 0;
+
+        // Bina hasar efekti (yıkılmadan duman/yanık/kırık)
+        function damageNearestBuilding(pos) {
+            if (!colliders.length) return;
+            let best = null, bestD = Infinity;
+            for (const c of colliders) {
+                const d = Math.hypot(c.x - pos.x, c.z - pos.z);
+                if (d < bestD) { bestD = d; best = c; }
+            }
+            if (best && bestD < 260) {
+                const smoke = new THREE.Mesh(
+                    new THREE.SphereGeometry(9, 7, 7),
+                    new THREE.MeshBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.72 })
+                );
+                smoke.position.set(best.x + (Math.random() - 0.5) * 12, best.h * 0.75, best.z + (Math.random() - 0.5) * 12);
+                scene.add(smoke);
+                damagedBuildings.push({ mesh: smoke, age: 0, maxAge: 9 });
+                spawnExplosion(new THREE.Vector3(best.x, best.h * 0.6, best.z), 0xfb923c);
+                showToast('Bina hasar aldı (duman/yanık efekti).');
+            }
+        }
+
+        // Şehrin farklı noktalarına birim yerleştirme (yığılma yok)
+        function deployInventoryUnits(unit, qty, isEnemy = false) {
+            const count = Math.min(8, Math.max(1, Math.ceil(Math.sqrt(qty))));
+            const baseZ = isEnemy ? -1320 : -520;
+            for (let i = 0; i < count; i++) {
+                const spreadX = (Math.random() - 0.5) * 1500;
+                const spreadZ = baseZ + (Math.random() - 0.5) * 420;
+                const pos = new THREE.Vector3(spreadX, unit.roleType === 'air' || unit.roleType === 'uav' ? 140 + i * 16 : 4, spreadZ);
+
+                if (unit.roleType === 'sam') {
+                    const v = buildUnit3DMesh(unit, isEnemy);
+                    v.position.copy(pos);
+                    scene.add(v);
+                    defenseSites.push({ x: pos.x, y: pos.y + 8, z: pos.z, side: isEnemy ? 'enemy' : 'ally' });
+                } else if (unit.roleType === 'air' || unit.roleType === 'uav') {
+                    const m = buildUnit3DMesh(unit, isEnemy);
+                    m.position.copy(pos);
+                    scene.add(m);
+                    aiPlanes.push({
+                        mesh: m,
+                        side: isEnemy ? 'enemy' : 'ally',
+                        speed: unit.roleType === 'uav' ? 88 : 112,
+                        angle: 0,
+                        alt: pos.y,
+                        heading: isEnemy ? Math.PI * 0.5 : -Math.PI * 0.5
+                    });
+                } else {
+                    const gv = buildUnit3DMesh(unit, isEnemy);
+                    gv.position.copy(pos);
+                    scene.add(gv);
+                    deployedMeshes.push(gv);
+                    const target = new THREE.Vector3(
+                        (Math.random() - 0.5) * 650,
+                        35,
+                        isEnemy ? 260 : -1520
+                    );
+                    spawnMissile(pos, target, isEnemy ? 'enemy' : 'ally');
+                    damageNearestBuilding(target);
+                }
+                deployedUnits.push({ id: unit.id, qty, isEnemy });
+                if (deployedMeshes.length > 96) {
+                    const old = deployedMeshes.shift();
+                    scene.remove(old);
+                    disposeMesh(old);
+                }
+            }
+        }
+
+        function updateArmySummary() {
+            const items = Object.entries(armySelection).filter(([, q]) => q > 0);
+            const total = items.reduce((s, [, q]) => s + q, 0);
+            const preview = items.slice(0, 3).map(([id, q]) => {
+                const u = INVENTORY_60.find(x => x.id === id);
+                return `${q} ${u ? u.name : id}`;
+            }).join(', ');
+            document.getElementById('cmd-summary').textContent =
+                `Seçili ordu: ${total} birim` + (preview ? ` (${preview}${items.length > 3 ? '...' : ''})` : '');
+        }
+
+        function renderCommandPanel() {
+            const tabsEl = document.getElementById('cmd-tabs');
+            tabsEl.innerHTML = '';
+            CATEGORIES.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = 'cmd-tab' + (activeTab === c.id ? ' active' : '');
+                btn.textContent = c.name;
+                btn.addEventListener('click', () => { activeTab = c.id; renderCommandPanel(); });
+                tabsEl.appendChild(btn);
+            });
+
+            const bodyEl = document.getElementById('cmd-body');
+            bodyEl.innerHTML = '';
+            const list = INVENTORY_60.filter(u =>
+                u.cat === activeTab &&
+                (activeNation === 'ALL' || u.nation === activeNation) &&
+                (!searchQuery || u.name.toLowerCase().includes(searchQuery) || u.role.toLowerCase().includes(searchQuery))
+            );
+
+            list.forEach(u => {
+                const qty = armySelection[u.id] || 0;
+                const card = document.createElement('div');
+                card.className = 'unit-card' + (armyAdded[u.id] ? ' selected' : '');
+
+                const top = document.createElement('div');
+                top.className = 'unit-top';
+                const name = document.createElement('div');
+                name.className = 'unit-name';
+                name.textContent = u.name;
+                const tag = document.createElement('span');
+                tag.className = 'unit-tag';
+                tag.textContent = `${u.nation === 'TR' ? '🇹🇷 TR' : '🇷🇺 RU'} · ${qty} adet`;
+                top.append(name, tag);
+
+                const desc = document.createElement('div');
+                desc.className = 'unit-desc';
+                desc.textContent = u.role;
+
+                const qtyRow = document.createElement('div');
+                qtyRow.className = 'unit-qty-row';
+                [1, 10, 50, 100].forEach(inc => {
+                    const qb = document.createElement('button');
+                    qb.className = 'qty-btn';
+                    qb.textContent = `+${inc}`;
+                    qb.addEventListener('click', () => {
+                        armySelection[u.id] = (armySelection[u.id] || 0) + inc;
+                        updateArmySummary();
+                        renderCommandPanel();
+                    });
+                    qtyRow.appendChild(qb);
+                });
+                const clr = document.createElement('button');
+                clr.className = 'qty-btn';
+                clr.textContent = '0';
+                clr.addEventListener('click', () => {
+                    armySelection[u.id] = 0;
+                    updateArmySummary();
+                    renderCommandPanel();
+                });
+                qtyRow.appendChild(clr);
+
+                const actions = document.createElement('div');
+                actions.className = 'unit-actions';
+
+                const addBtn = document.createElement('button');
+                addBtn.className = 'unit-btn';
+                addBtn.style.background = '#0284c7';
+                addBtn.style.color = '#fff';
+                addBtn.textContent = armyAdded[u.id] ? 'Orduda ✓' : 'Orduya Ekle';
+                addBtn.addEventListener('click', () => {
+                    if (!armySelection[u.id]) armySelection[u.id] = 1;
+                    armyAdded[u.id] = true;
+                    updateArmySummary();
+                    renderCommandPanel();
+                    showToast(`${u.name} (${armySelection[u.id]}) orduya eklendi.`);
+                });
+
+                const fireBtn = document.createElement('button');
+                fireBtn.className = 'unit-btn';
+                fireBtn.style.background = '#b91c1c';
+                fireBtn.style.color = '#fff';
+                fireBtn.textContent = 'Fırlat';
+                fireBtn.addEventListener('click', () => {
+                    const q = armySelection[u.id] || 1;
+                    deployInventoryUnits(u, q, false);
+                    playTone(620, 0.14, 'sawtooth', 0.05);
+                    showToast(`${q}x ${u.name} sınıra gönderildi!`);
+                });
+
+                actions.append(addBtn, fireBtn);
+                card.append(top, desc, qtyRow, actions);
+                bodyEl.appendChild(card);
+            });
+        }
+
+        function openMilitaryCommand() {
+            menuOpen = true;
+            updateArmySummary();
+            renderCommandPanel();
+            document.getElementById('military-modal').style.display = 'flex';
+        }
+
+        document.getElementById('cmd-search').addEventListener('input', (e) => {
+            searchQuery = (e.target.value || '').trim().toLowerCase();
+            renderCommandPanel();
+        });
+        document.querySelectorAll('[data-nation]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('[data-nation]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeNation = btn.dataset.nation;
+                renderCommandPanel();
+            });
+        });
+        document.getElementById('cmd-preset-def').addEventListener('click', () => {
+            ['s400', 'siper', 'torm2', 'hisaro'].forEach(id => { armySelection[id] = 20; armyAdded[id] = true; });
+            updateArmySummary(); renderCommandPanel(); showToast('Hava savunma paketi seçildi.');
+        });
+        document.getElementById('cmd-preset-strike').addEventListener('click', () => {
+            ['iskender', 'tayfun', 'kizilelma', 'okhotnik'].forEach(id => { armySelection[id] = 12; armyAdded[id] = true; });
+            updateArmySummary(); renderCommandPanel(); showToast('Füze & SİHA paketi seçildi.');
+        });
+        document.getElementById('cmd-ceasefire').addEventListener('click', () => {
+            warActive = false;
+            while (missiles.length) {
+                const m = missiles.pop();
+                scene.remove(m.mesh); disposeMesh(m.mesh);
+            }
+            while (deployedMeshes.length) {
+                const dm = deployedMeshes.pop();
+                scene.remove(dm); disposeMesh(dm);
+            }
+            document.getElementById('badge-war').textContent = 'DURUM: ATEŞKES';
+            document.getElementById('badge-war').className = 'badge peace';
+            showToast('Ateşkes ilan edildi, aktif füzeler temizlendi.');
+        });
+        document.getElementById('cmd-launch-selected').addEventListener('click', () => {
+            let sent = 0;
+            Object.entries(armySelection).forEach(([id, q]) => {
+                if (q > 0) {
+                    const u = INVENTORY_60.find(x => x.id === id);
+                    if (u) { deployInventoryUnits(u, q, false); sent += q; }
+                }
+            });
+            showToast(sent ? `${sent} birim sınıra sevk edildi!` : 'Önce birim seçin.');
+        });
+        document.getElementById('cmd-start-war').addEventListener('click', () => {
+            warActive = true;
+            document.getElementById('badge-war').textContent = 'DURUM: SAVAŞ AKTİF';
+            document.getElementById('badge-war').className = 'badge war';
+            document.getElementById('military-modal').style.display = 'none';
+            closeAirportModal(0.5);
+            showToast('Koordineli savaş başlatıldı!');
+        });
+        document.getElementById('cmd-exit').addEventListener('click', () => {
+            document.getElementById('military-modal').style.display = 'none';
+            closeAirportModal(0.35);
+        });
+
+        // --- OYUN DURUMU ---
+        let started = false, menuOpen = false, crashed = false, runwayCooldown = 0, lastRunwayId = '';
+        let warActive = true, engineOn = true, autopilot = false, braking = false;
+        let todIndex = 0; // 0: gündüz, 1: akşam, 2: gece
+        let throttle = 0, speed = 0, fuel = 100, passengers = 0, kills = 0;
+        let yaw = 0, pitch = 0, bank = 0;
+        let joyX = 0, joyY = 0, thrUp = false, thrDown = false;
+        const keys = {};
+
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            if (!started || menuOpen || crashed) return;
+            if (e.code === 'KeyP') {
+                document.getElementById('btn-autopilot').click();
+            } else if (e.code === 'KeyR') {
+                recoverRuntimeState('manuel sıfırlama');
+                showToast('Uçuş durumu dengelendi.');
+            }
+        });
+        window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+        const jBase = document.getElementById('joystick-base');
+        const jKnob = document.getElementById('joystick-knob');
+        let jActive = false;
+        function updateJoy(cx, cy) {
+            const r = jBase.getBoundingClientRect();
+            let dx = cx - (r.left + r.width / 2);
+            let dy = cy - (r.top + r.height / 2);
+            const max = r.width / 2;
+            const d = Math.hypot(dx, dy);
+            if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+            jKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            joyX = dx / max; joyY = dy / max;
+        }
+        jBase.addEventListener('touchstart', e => { jActive = true; updateJoy(e.touches[0].clientX, e.touches[0].clientY); });
+        jBase.addEventListener('touchmove', e => { if (jActive) updateJoy(e.touches[0].clientX, e.touches[0].clientY); });
+        const endJoy = () => { jActive = false; joyX = 0; joyY = 0; jKnob.style.transform = 'translate(-50%, -50%)'; };
+        jBase.addEventListener('touchend', endJoy); jBase.addEventListener('touchcancel', endJoy);
+
+        const bindHold = (id, fnDown, fnUp) => {
+            const el = document.getElementById(id);
+            el.addEventListener('touchstart', e => { e.preventDefault(); fnDown(); }, { passive: false });
+            el.addEventListener('touchend', fnUp);
+            el.addEventListener('touchcancel', fnUp);
+            el.addEventListener('mousedown', fnDown);
+            el.addEventListener('mouseup', fnUp);
+            el.addEventListener('mouseleave', fnUp);
+        };
+        bindHold('btn-thr-up', () => thrUp = true, () => thrUp = false);
+        bindHold('btn-thr-down', () => thrDown = true, () => thrDown = false);
+        bindHold('btn-brake', () => braking = true, () => braking = false);
+
+        document.getElementById('btn-autopilot').addEventListener('click', () => {
+            autopilot = !autopilot;
+            const b = document.getElementById('btn-autopilot');
+            b.textContent = autopilot ? 'Otopilot: AÇIK' : 'Otopilot: Kapalı';
+            b.classList.toggle('active', autopilot);
+            showToast(autopilot ? 'Otopilot rotaya kilitlendi.' : 'Manuel kontrole geçildi.');
+        });
+        document.getElementById('btn-engine').addEventListener('click', () => {
+            engineOn = !engineOn;
+            document.getElementById('btn-engine').textContent = engineOn ? 'Motor Kapat' : 'Motor Aç';
+            document.getElementById('badge-engine').textContent = engineOn ? 'MOTOR: AÇIK' : 'MOTOR: KAPALI';
+        });
+        document.getElementById('btn-tod').addEventListener('click', () => {
+            todIndex = (todIndex + 1) % 3;
+            const modes = [
+                { label: 'Gündüz', bg: 0x7cc5f8, fog: 0x9bd3f8, sun: 1.05 },
+                { label: 'Akşam', bg: 0xe07a5f, fog: 0xf2cc8f, sun: 0.7 },
+                { label: 'Gece', bg: 0x0b132b, fog: 0x111827, sun: 0.32 }
+            ];
+            const m = modes[todIndex];
+            document.getElementById('btn-tod').textContent = m.label;
+            scene.background.setHex(m.bg);
+            scene.fog.color.setHex(m.fog);
+            sun.intensity = m.sun;
+        });
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').textContent = soundEnabled ? 'Ses: Açık' : 'Ses: Kapalı';
+        });
+        document.getElementById('btn-fire-radar').addEventListener('click', () => {
+            defenseSites.filter(s => s.side === 'ally').forEach(s => spawnMissile(s, new THREE.Vector3(0, 60, -1450), 'ally'));
+            playTone(760, 0.12, 'square', 0.05);
+            showToast('Savunma bataryaları ateşlendi.');
+        });
+
+        const airportModal = document.getElementById('airport-modal');
+        const warModal = document.getElementById('war-modal');
+        const crashModal = document.getElementById('crash-modal');
+
+        function openAirportModal(ap) {
+            if (menuOpen || crashed) return;
+            menuOpen = true;
+            speed = 0;
+            throttle = 0;
+            lastRunwayId = ap.name;
+            if (ap.type === 'military' && ap.side === 'ally') {
+                openMilitaryCommand();
+                showToast('Askeri Havaalanı: Komuta Ekranı açıldı.');
+                return;
+            }
+            document.getElementById('airport-modal-title').textContent = ap.name;
+            document.getElementById('opt-war-panel').style.display = 'none';
+            airportModal.style.display = 'flex';
+        }
+        function closeAirportModal(boostThrottle = 0) {
+            airportModal.style.display = 'none';
+            menuOpen = false;
+            runwayCooldown = 4.5;
+            engineOn = true;
+            document.getElementById('btn-engine').textContent = 'Motor Kapat';
+            document.getElementById('badge-engine').textContent = 'MOTOR: AÇIK';
+            if (boostThrottle > 0) {
+                throttle = Math.max(throttle, boostThrottle);
+                speed = Math.max(speed, 28);
+            }
+            // Uçağı pist merkezine hizala ve hafif ileri al ki takılmasın
+            playerPlane.position.y = Math.max(playerPlane.position.y, 2.5);
+        }
+        function bindModalAction(id, fn) {
+            const el = document.getElementById(id);
+            let handled = false;
+            const run = (e) => {
+                if (e) { e.preventDefault(); e.stopPropagation(); }
+                if (handled) return;
+                handled = true;
+                setTimeout(() => { handled = false; }, 250);
+                try { fn(); } catch (err) { console.error(err); }
+            };
+            el.addEventListener('touchend', run, { passive: false });
+            el.addEventListener('click', run);
+        }
+        bindModalAction('opt-continue', () => {
+            showToast('Kalkışa hazır. Gaz + ile havalanın.');
+            closeAirportModal(0.55);
+        });
+        bindModalAction('opt-pax', () => {
+            passengers = Math.min(selectedPlane.paxCap, passengers + 24);
+            showToast('Yolcu alımı tamamlandı (' + passengers + '/' + selectedPlane.paxCap + ').');
+            closeAirportModal(0.45);
+        });
+        bindModalAction('opt-fuel', () => {
+            fuel = 100;
+            showToast('Yakıt %100 dolduruldu.');
+            closeAirportModal(0.45);
+        });
+        bindModalAction('opt-airborne', () => {
+            airportModal.style.display = 'none';
+            menuOpen = false;
+            runwayCooldown = 4.5;
+            engineOn = true;
+            document.getElementById('btn-engine').textContent = 'Motor Kapat';
+            document.getElementById('badge-engine').textContent = 'MOTOR: AÇIK';
+            playerPlane.position.y = Math.max(playerPlane.position.y, 120);
+            pitch = 0.04;
+            throttle = Math.max(throttle, 0.7);
+            speed = Math.max(speed, selectedPlane.speed * 0.65);
+            showToast('Havada başlandı! İyi uçuşlar.');
+        });
+        bindModalAction('opt-war-panel', () => {
+            airportModal.style.display = 'none'; warModal.style.display = 'flex';
+        });
+        bindModalAction('war-ceasefire', () => {
+            warActive = false;
+            document.getElementById('badge-war').textContent = 'DURUM: ATEŞKES';
+            document.getElementById('badge-war').className = 'badge peace';
+            document.getElementById('war-status-text').textContent = 'Ateşkes ilan edildi. Füze atışları durduruldu.';
+        });
+        bindModalAction('war-resume', () => {
+            warActive = true;
+            document.getElementById('badge-war').textContent = 'DURUM: SAVAŞ AKTİF';
+            document.getElementById('badge-war').className = 'badge war';
+            document.getElementById('war-status-text').textContent = 'Savaş aktif (sürekli dinamik çatışma modu).';
+        });
+        bindModalAction('war-launch-missiles', () => {
+            defenseSites.filter(s => s.side === 'ally').forEach(s => spawnMissile(s, new THREE.Vector3((Math.random()-0.5)*300, 40, -1450), 'ally'));
+            showToast('Dağ bataryalarından füzeler ateşlendi.');
+        });
+        bindModalAction('war-scramble', () => {
+            aiPlanes.filter(a => a.side === 'ally').forEach(a => spawnMissile(a.mesh.position, new THREE.Vector3(0, 40, -1480), 'ally'));
+            showToast('Hava üsleri kalkışa geçti!');
+        });
+        bindModalAction('war-close', () => { warModal.style.display = 'none'; menuOpen = false; runwayCooldown = 3.0; });
+
+        function resetPlayerMesh() {
+            scene.remove(playerPlane);
+            playerPlane = buildPlaneMesh(selectedPlane.color, selectedPlane.accent, selectedPlane.scale);
+            playerPlane.position.set(0, 2.2, 480);
+            scene.add(playerPlane);
+        }
+
+        bindModalAction('btn-respawn', () => {
+            resetPlayerMesh();
+            yaw = 0; pitch = 0; bank = 0; speed = 0; throttle = 0; fuel = 100; passengers = 0; autopilot = false;
+            runwayCooldown = 0;
+            document.getElementById('btn-autopilot').textContent = 'Otopilot: Kapalı';
+            document.getElementById('btn-autopilot').classList.remove('active');
+            crashed = false;
+            crashModal.style.display = 'none';
+            openAirportModal(airports[0]);
+        });
+
+        bindModalAction('btn-start', () => {
+            resetPlayerMesh();
+            yaw = 0; pitch = 0; bank = 0; speed = 0; throttle = 0; fuel = 100; passengers = 0; kills = 0;
+            runwayCooldown = 0; crashed = false; menuOpen = false;
+            document.getElementById('main-menu').style.display = 'none';
+            document.getElementById('hud').style.display = 'block';
+            started = true;
+            playTone(640, 0.12, 'triangle', 0.05);
+            openAirportModal(airports[0]);
+        });
+
+        const mmCtx = document.getElementById('minimap').getContext('2d');
+        function drawRadar() {
+            if (!playerPlane || !playerPlane.position || !Number.isFinite(playerPlane.position.x) || !Number.isFinite(playerPlane.position.z)) return;
+            mmCtx.fillStyle = '#020617';
+            mmCtx.fillRect(0, 0, 126, 126);
+            const sc = 0.032, cx = 63, cy = 63;
+
+            const bz = cy + (borderZ - playerPlane.position.z) * sc;
+            mmCtx.strokeStyle = '#ef4444'; mmCtx.lineWidth = 2;
+            mmCtx.beginPath(); mmCtx.moveTo(0, bz); mmCtx.lineTo(126, bz); mmCtx.stroke();
+
+            airports.forEach(ap => {
+                const dx = cx + (ap.x - playerPlane.position.x) * sc;
+                const dz = cy + (ap.z - playerPlane.position.z) * sc;
+                mmCtx.fillStyle = ap.side === 'enemy' ? '#ef4444' : (ap.type === 'military' ? '#fbbf24' : '#22c55e');
+                mmCtx.fillRect(dx - 3, dz - 3, 6, 6);
+            });
+
+            missiles.forEach(m => {
+                const dx = cx + (m.mesh.position.x - playerPlane.position.x) * sc;
+                const dz = cy + (m.mesh.position.z - playerPlane.position.z) * sc;
+                mmCtx.fillStyle = m.side === 'enemy' ? '#f87171' : '#38bdf8';
+                mmCtx.fillRect(dx - 1.5, dz - 1.5, 3, 3);
+            });
+
+            mmCtx.save();
+            mmCtx.translate(cx, cy);
+            mmCtx.rotate(Number.isFinite(yaw) ? -yaw : 0);
+            mmCtx.fillStyle = '#38bdf8';
+            mmCtx.beginPath(); mmCtx.moveTo(0, -6); mmCtx.lineTo(4, 4); mmCtx.lineTo(-4, 4); mmCtx.closePath();
+            mmCtx.fill();
+            mmCtx.restore();
+        }
+
+        function triggerCrash(reason) {
+            crashed = true;
+            spawnExplosion(playerPlane.position, 0xef4444);
+            document.getElementById('crash-reason').textContent = reason;
+            crashModal.style.display = 'flex';
+        }
+
+
+        let lastSafePos = new THREE.Vector3(0, 2.2, 480);
+        let recoveryCount = 0;
+        let lastFrameTime = performance.now();
+
+        function recoverRuntimeState(reason) {
+            recoveryCount += 1;
+            if (!Number.isFinite(yaw)) yaw = 0;
+            if (!Number.isFinite(pitch)) pitch = 0;
+            if (!Number.isFinite(bank)) bank = 0;
+            if (!Number.isFinite(speed) || speed < 0 || speed > 600) speed = 0;
+            if (!Number.isFinite(throttle) || throttle < 0 || throttle > 1) throttle = 0;
+            if (!Number.isFinite(fuel) || fuel < 0 || fuel > 100) fuel = 100;
+            if (!Number.isFinite(runwayCooldown) || runwayCooldown < 0) runwayCooldown = 0;
+            if (playerPlane && playerPlane.position) {
+                const p = playerPlane.position;
+                if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z) ||
+                    Math.abs(p.x) > WORLD_HALF || Math.abs(p.z) > WORLD_HALF) {
+                    p.copy(lastSafePos);
+                    speed = 0;
+                    throttle = 0;
+                }
+            }
+            if (recoveryCount <= 5) {
+                showToast('Otomatik kurtarma: ' + reason);
+            }
+        }
+
+        window.addEventListener('unhandledrejection', (ev) => {
+            const msg = ev && ev.reason && ev.reason.message ? ev.reason.message : 'beklenmeyen işlem';
+            recoverRuntimeState(msg);
+        });
+
+        const clock = new THREE.Clock();
+        let missileTimer = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (contextLost) return;
+            const now = performance.now();
+            if (now - lastFrameTime > 2500 && started && !menuOpen && !crashed) {
+                recoverRuntimeState('kare gecikmesi');
+            }
+            lastFrameTime = now;
+            const dt = Math.min(clock.getDelta(), 0.05);
+            if (runwayCooldown > 0) runwayCooldown = Math.max(0, runwayCooldown - dt);
+            const rwyBadge = document.getElementById('badge-rwy');
+            if (rwyBadge) {
+                if (runwayCooldown > 0 && started && !crashed) {
+                    rwyBadge.style.display = 'inline-block';
+                    rwyBadge.textContent = 'PİST ÇIKIŞI ' + runwayCooldown.toFixed(1) + 's';
+                } else {
+                    rwyBadge.style.display = 'none';
+                }
+            }
+            try {
+
+            cars.forEach(c => {
+                c.mesh.position.z += c.dir * c.speed * dt;
+                if (c.mesh.position.z > 680) c.mesh.position.z = -120;
+                if (c.mesh.position.z < -120) c.mesh.position.z = 680;
+            });
+            people.forEach(p => {
+                p.mesh.position.x += p.vx * dt; p.mesh.position.z += p.vz * dt;
+                if (Math.abs(p.mesh.position.x - 175) > 35) p.vx *= -1;
+            });
+            pets.forEach(p => {
+                p.mesh.position.x += p.vx * dt; p.mesh.position.z += p.vz * dt;
+                if (Math.abs(p.mesh.position.x - 220) > 38) p.vx *= -1;
+                if (p.mesh.position.z < 330 || p.mesh.position.z > 550) p.vz *= -1;
+            });
+            birds.forEach(b => {
+                b.ang += dt * 0.45;
+                b.mesh.position.x = b.cx + Math.cos(b.ang) * b.r;
+                b.mesh.position.z = b.cz + Math.sin(b.ang) * b.r;
+            });
+            ships.forEach(s => {
+                s.mesh.position.z += s.dir * s.speed * dt;
+                if (Math.abs(s.mesh.position.z) > 650) s.dir *= -1;
+            });
+            aiPlanes.forEach(a => {
+                if (typeof a.heading !== 'number') {
+                    a.heading = a.side === 'enemy' ? Math.PI * 0.5 : -Math.PI * 0.5;
+                }
+                const fwdX = Math.cos(a.heading);
+                const fwdZ = Math.sin(a.heading);
+                a.mesh.position.x += fwdX * a.speed * dt;
+                a.mesh.position.z += fwdZ * a.speed * dt;
+                a.mesh.position.y = a.alt;
+
+                // Sınıra yaklaşınca sadece düz ileri yönde yumuşak dönüş
+                if (Math.abs(a.mesh.position.x) > 1900 || Math.abs(a.mesh.position.z) > 1950) {
+                    const toCenter = Math.atan2(-a.mesh.position.z, -a.mesh.position.x);
+                    const diff = Math.atan2(Math.sin(toCenter - a.heading), Math.cos(toCenter - a.heading));
+                    a.heading += Math.sign(diff || 1) * dt * 0.55;
+                }
+                const targetX = a.mesh.position.x + Math.cos(a.heading) * 60;
+                const targetZ = a.mesh.position.z + Math.sin(a.heading) * 60;
+                a.mesh.lookAt(targetX, a.alt, targetZ);
+            });
+
+            // Patlamalar
+            for (let i = explosions.length - 1; i >= 0; i--) {
+                const ex = explosions[i];
+                ex.age += dt;
+                const s = 1 + ex.age * 16;
+                ex.mesh.scale.setScalar(s);
+                ex.mesh.material.opacity = Math.max(0, 1 - ex.age / ex.maxAge);
+                if (ex.age >= ex.maxAge) {
+                    scene.remove(ex.mesh);
+                    disposeMesh(ex.mesh);
+                    explosions.splice(i, 1);
+                }
+            }
+
+            if (started && warActive && !crashed) {
+                missileTimer += dt;
+                if (missileTimer > 4.2) {
+                    missileTimer = 0;
+                    const enemies = defenseSites.filter(s => s.side === 'enemy');
+                    const allies = defenseSites.filter(s => s.side === 'ally');
+                    const eSite = enemies[Math.floor(Math.random() * enemies.length)];
+                    const aSite = allies[Math.floor(Math.random() * allies.length)];
+                    if (eSite) spawnMissile(eSite, new THREE.Vector3((Math.random()-0.5)*300, 40, 260), 'enemy');
+                    if (aSite) spawnMissile(aSite, new THREE.Vector3((Math.random()-0.5)*300, 40, -1450), 'ally');
+                }
+            }
+
+            // Füze hareketi + hava savunma çarpışması
+            let enemyThreat = false;
+            for (let i = missiles.length - 1; i >= 0; i--) {
+                const m = missiles[i];
+                m.mesh.position.addScaledVector(m.dir, m.speed * dt);
+                m.life -= dt;
+                if (m.side === 'enemy' && m.mesh.position.distanceTo(playerPlane.position) < 420) enemyThreat = true;
+
+                let removed = false;
+                if (m.side === 'enemy') {
+                    for (let j = missiles.length - 1; j >= 0; j--) {
+                        if (i === j) continue;
+                        const o = missiles[j];
+                        if (o.side === 'ally' && m.mesh.position.distanceTo(o.mesh.position) < 34) {
+                            spawnExplosion(m.mesh.position, 0x38bdf8);
+                            kills += 1;
+                            scene.remove(o.mesh); disposeMesh(o.mesh); missiles.splice(j, 1);
+                            if (j < i) i--;
+                            scene.remove(m.mesh); disposeMesh(m.mesh); missiles.splice(i, 1);
+                            removed = true; break;
+                        }
+                    }
+                    if (!removed && started && !menuOpen && !crashed && m.mesh.position.distanceTo(playerPlane.position) < 12) {
+                        triggerCrash('Düşman füzesi isabet etti.');
+                        scene.remove(m.mesh); disposeMesh(m.mesh); missiles.splice(i, 1);
+                        removed = true;
+                    }
+                }
+                if (!removed && (m.life <= 0 || m.mesh.position.y < 0)) {
+                    spawnExplosion(m.mesh.position, 0xf97316);
+                    scene.remove(m.mesh);
+                    disposeMesh(m.mesh);
+                    missiles.splice(i, 1);
+                }
+            }
+            document.getElementById('alert-banner').style.display = enemyThreat ? 'block' : 'none';
+            document.getElementById('badge-scan').textContent = enemyThreat ? 'TARAMA: DÜŞMAN FÜZESİ!' : 'TARAMA: TEMİZ';
+
+            if (started && !menuOpen && !crashed) {
+                let pCmd = joyY;
+                let rCmd = joyX;
+                if (keys['KeyW'] || keys['ArrowUp']) pCmd = 1;
+                if (keys['KeyS'] || keys['ArrowDown']) pCmd = -1;
+                if (keys['KeyA'] || keys['ArrowLeft']) rCmd = -1;
+                if (keys['KeyD'] || keys['ArrowRight']) rCmd = 1;
+
+                if (thrUp || keys['ShiftLeft']) throttle = Math.min(1, throttle + dt * 0.45);
+                if (thrDown || keys['ControlLeft']) throttle = Math.max(0, throttle - dt * 0.45);
+
+                if (autopilot) {
+                    const allyBases = airports.filter(a => a.side === 'ally');
+                    let nearest = allyBases[0], best = Infinity;
+                    allyBases.forEach(a => {
+                        const d = Math.hypot(a.x - playerPlane.position.x, a.z - playerPlane.position.z);
+                        if (d < best) { best = d; nearest = a; }
+                    });
+                    const desiredYaw = Math.atan2(-(nearest.x - playerPlane.position.x), -(nearest.z - playerPlane.position.z));
+                    const diff = Math.atan2(Math.sin(desiredYaw - yaw), Math.cos(desiredYaw - yaw));
+                    rCmd = Math.max(-0.5, Math.min(0.5, -diff * 1.4));
+                    pCmd = (playerPlane.position.y < 110) ? -0.3 : (playerPlane.position.y > 140 ? 0.25 : 0);
+                    throttle = Math.max(throttle, 0.55);
+                }
+
+                const targetBank = -rCmd * 0.56;
+                bank += (targetBank - bank) * Math.min(1, dt * 6);
+                yaw += bank * selectedPlane.turn * dt * 1.1;
+
+                const targetPitch = -pCmd * 0.42;
+                pitch += (targetPitch - pitch) * Math.min(1, dt * 5);
+
+                let targetSpeed = (engineOn && fuel > 0) ? (throttle * selectedPlane.speed) : 0;
+                if (braking) targetSpeed = Math.max(0, speed - 45 * dt);
+                speed += (targetSpeed - speed) * Math.min(1, dt * 2.2);
+                if (engineOn && throttle > 0.05) fuel = Math.max(0, fuel - throttle * dt * 0.16);
+
+                playerPlane.rotation.order = 'YXZ';
+                playerPlane.rotation.y = yaw;
+                playerPlane.rotation.x = pitch;
+                playerPlane.rotation.z = bank;
+
+                const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
+                playerPlane.position.addScaledVector(forward, speed * dt);
+
+                // Harita sınırı koruması
+                playerPlane.position.x = Math.max(-WORLD_HALF + 120, Math.min(WORLD_HALF - 120, playerPlane.position.x));
+                playerPlane.position.z = Math.max(-WORLD_HALF + 120, Math.min(WORLD_HALF - 120, playerPlane.position.z));
+
+                // Bina çarpışması
+                for (const c of colliders) {
+                    if (
+                        Math.abs(playerPlane.position.x - c.x) < c.w / 2 + 4 &&
+                        Math.abs(playerPlane.position.z - c.z) < c.d / 2 + 4 &&
+                        playerPlane.position.y < c.h + 2
+                    ) {
+                        triggerCrash('Bir binaya çarptınız.');
+                        break;
+                    }
+                }
+
+                if (!crashed) {
+                    let onRunway = null;
+                    for (const ap of airports) {
+                        if (Math.abs(playerPlane.position.x - ap.x) < ap.w / 2 + 8 && Math.abs(playerPlane.position.z - ap.z) < ap.len / 2 + 10) {
+                            onRunway = ap; break;
+                        }
+                    }
+
+                    if (playerPlane.position.y <= 2.2) {
+                        playerPlane.position.y = 2.2;
+                        if (pitch < -0.1) pitch = 0;
+                        if (onRunway && runwayCooldown <= 0 && speed < 10 && throttle < 0.12) {
+                            speed = 0;
+                            openAirportModal(onRunway);
+                        } else if (!onRunway && speed > 26) {
+                            triggerCrash('Pist dışında sert iniş yapıldı.');
+                        }
+                    }
+                }
+
+                document.getElementById('val-speed').textContent = Math.round(speed * 1.9);
+                document.getElementById('val-alt').textContent = Math.max(0, Math.round(playerPlane.position.y));
+                document.getElementById('val-thr').textContent = Math.round(throttle * 100);
+                document.getElementById('val-fuel').textContent = Math.round(fuel);
+                document.getElementById('val-pax').textContent = passengers;
+                document.getElementById('val-kills').textContent = kills;
+                drawRadar();
+            }
+
+            const camBack = new THREE.Vector3(0, 7.5, 22).applyEuler(new THREE.Euler(0, yaw, 0, 'YXZ'));
+            const targetCam = playerPlane.position.clone().add(camBack);
+            camera.position.lerp(targetCam, 0.14);
+            camera.lookAt(playerPlane.position.clone().add(new THREE.Vector3(0, 2, -16).applyEuler(new THREE.Euler(0, yaw, 0, 'YXZ'))));
+
+            // Rakip devlet uçağı devriye & misilleme AI
+            enemyStateTimer += dt;
+            enemyStatePlane.position.z += 52 * dt;
+            if (enemyStatePlane.position.z > 600) enemyStatePlane.position.z = -1750;
+            enemyStatePlane.lookAt(enemyStatePlane.position.x, enemyStatePlane.position.y, enemyStatePlane.position.z + 80);
+            if (started && warActive && !crashed && enemyStateTimer > 18) {
+                enemyStateTimer = 0;
+                const eUnit = INVENTORY_60.find(u => u.id === 'iskender') || INVENTORY_60[0];
+                deployInventoryUnits(eUnit, 4, true);
+            }
+
+            // Hasarlı bina dumanları
+            for (let i = damagedBuildings.length - 1; i >= 0; i--) {
+                const db = damagedBuildings[i];
+                db.age += dt;
+                db.mesh.position.y += dt * 7;
+                db.mesh.scale.setScalar(1 + db.age * 0.35);
+                db.mesh.material.opacity = Math.max(0, 0.72 * (1 - db.age / db.maxAge));
+                if (db.age >= db.maxAge) {
+                    scene.remove(db.mesh);
+                    disposeMesh(db.mesh);
+                    damagedBuildings.splice(i, 1);
+                }
+            }
+
+            if (playerPlane && playerPlane.position && Number.isFinite(playerPlane.position.x) && Number.isFinite(playerPlane.position.z)) {
+                lastSafePos.copy(playerPlane.position);
+            }
+            renderer.render(scene, camera);
+            } catch (err) {
+                recoverRuntimeState((err && err.message) || 'kare hatası');
+            }
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    })();
+    </script>
+</body>
+</html>
